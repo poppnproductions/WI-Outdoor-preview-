@@ -1,0 +1,25 @@
+// TEST PREVIEW ONLY (v27.1). Separate Worker and separate test database. Never touches wisconsin-outdoors.com or the live database.
+// Public website worker. Cloudflare reads this file when it builds from GitHub.
+{
+  "name": "wo-v27-preview",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // These paths go to the worker code first; everything else is a plain file.
+    "run_worker_first": ["/api/*", "/media/*", "/admin", "/admin/*", "/portal", "/portal/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wo-v27-preview-db",
+      // The Database ID from Cloudflare (Storage & Databases > D1).
+      "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf"
+    }
+  ],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,24 @@
+// TEST PREVIEW ONLY (v27.1) admin. Uses the separate test database. Protect it with Cloudflare Access like the real admin.
+// PRIVATE admin worker. Protect its address with Cloudflare Access (see docs/SETUP.md).
+{
+  "name": "wo-v27-preview-admin",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wo-v27-preview-db",
+      "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf"
+    }
+  ],
+  "vars": {
+    // Only these emails can use the admin.
+    "ADMIN_EMAILS": "wisconsinoutdoors88@gmail.com",
+    // Filled in during setup (Zero Trust > Settings shows the team domain; the Access app shows the AUD tag).
+    "ACCESS_TEAM_DOMAIN": "https://YOUR-TEAM.cloudflareaccess.com",
+    "ACCESS_AUD": "PASTE-ACCESS-AUD-TAG-HERE"
+  },
+  "observability": { "enabled": true }
+}

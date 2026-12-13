@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Wisconsin Outdoors Admin</title>
+<style>
+:root{--pine:#1f3a2b;--pine2:#2c5a3f;--blaze:#e8641b;--bg:#f3f1ea;--card:#fff;--ink:#1b241e;--muted:#5d6a61;--line:#d9dcd2;--ok:#2f7a45;--warn:#b7791f;--bad:#b23a2b;--r:12px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--pine);color:#fff;padding:12px max(16px,env(safe-area-inset-left)) 0;position:sticky;top:0;z-index:5}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}
+header small{opacity:.8}
+nav{display:flex;gap:4px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}
+nav button{flex:0 0 auto;background:transparent;color:#dfe9e1;border:0;border-bottom:3px solid transparent;padding:8px 10px 9px;font:600 14px system-ui;cursor:pointer}
+nav button[aria-current="true"]{color:#fff;border-bottom-color:var(--blaze)}
+nav .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--blaze);color:#fff;font-size:11px;line-height:18px;text-align:center}
+main{max-width:1100px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 80px}
+h2{font-size:20px;margin:4px 0 12px}
+h3{font-size:16px;margin:0 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:8px;min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.stack{display:grid;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.muted{color:var(--muted)} .small{font-size:13px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font:700 12px system-ui;background:#e7eae2;color:var(--ink)}
+.pill.new,.pill.requested,.pill.draft{background:#fff1e6;color:#8a3b0c}
+.pill.held,.pill.sent{background:#fff6d6;color:#7a5600}
+.pill.confirmed,.pill.paid,.pill.published,.pill.approved,.pill.active{background:#dff1e4;color:#1d5a30}
+.pill.hidden,.pill.rejected,.pill.cancelled,.pill.declined,.pill.expired,.pill.void,.pill.removed{background:#f3e1de;color:#7d271c}
+button,.btn{font:600 14px system-ui;border-radius:999px;border:1px solid var(--pine2);background:var(--pine2);color:#fff;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.q{background:#fff;color:var(--pine2)}
+button.o{background:var(--blaze);border-color:var(--blaze)}
+button.x{background:#fff;color:var(--bad);border-color:#e3b7b0}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+label{display:grid;gap:4px;font:600 13px system-ui;min-width:0}
+input,select,textarea{font:15px system-ui;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfaf6;width:100%;min-width:0;color:var(--ink)}
+.form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.form .full{grid-column:1/-1}
+dl{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:4px 10px;margin:0;font-size:14px}
+dt{color:var(--muted)} dd{margin:0;overflow-wrap:anywhere}
+.week{display:grid;gap:6px;border-left:5px solid var(--line);padding-left:10px}
+.week.on{border-left-color:var(--ok)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;z-index:10;max-width:90vw}
+.thumb{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+pre{white-space:pre-wrap;background:#f6f5ef;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px ui-monospace,Menlo,monospace;max-height:340px;overflow:auto}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+.tablewrap{overflow-x:auto}
+
+/* Nov 2026: Accounts section, money, posts */
+.pill.pending,.pill.reserved{background:#efe7ff;color:#5b2ea6}
+.pill.suspended,.pill.disabled,.pill.late{background:#fde6e2;color:#9a2b1d}
+.pill.banned,.pill.deleted,.pill.cancelled{background:#e4e4e4;color:#333}
+.pill.comped{background:#e3f4e8;color:#1d5a30}
+.pill.never{background:#eef0ea;color:#3c4640}
+.pill.plan{background:#fff3cf;color:#7a5600}
+.pill.founder{background:#fff1c2;color:#7a4b00;border:1px solid #f0d27a}
+.pill.featured{background:#e9ecef;color:#36414a}
+.pill.num{background:#1f3a2b;color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{background:#fff;font-weight:600}
+.acts .b{color:#1d4f91;border-color:#9bb8e3}.acts .g{color:#1d5a30;border-color:#9fcfae}
+.acts .r{color:#b23a2b;border-color:#e3b7b0}.acts .k{color:#222;border-color:#999}.acts .p{color:#5b2ea6;border-color:#c9b4ee}
+.note{background:#f8f7f1;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;white-space:pre-wrap}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:2px}
+.kpi b{font-size:26px}
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.subtabs button{background:#fff;color:var(--pine2)}.subtabs button[aria-pressed="true"]{background:var(--pine2);color:#fff}
+.temp{font:700 20px ui-monospace,Menlo,monospace;letter-spacing:.04em;background:#fff8e1;border:1px dashed #d9b779;padding:10px;border-radius:8px;user-select:all}
+/* phones & iPads: tables turn into stacked rows so nothing overlaps */
+@media (max-width:820px){
+  table.stackt thead{display:none}
+  table.stackt tr{display:grid;gap:4px;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:#fff}
+  table.stackt td{border:0;padding:0}
+  table.stackt td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:12px}
+}
+.ownonly{}
+body.staff .ownonly{display:none!important}
+body.nodel [data-del]{display:none!important}
+.lookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lookgrid label{border:2px solid var(--line,#d6ddd5);border-radius:10px;padding:8px;cursor:pointer;font-weight:600;display:grid;gap:4px}
+.lookgrid label:has(input:checked){border-color:#e8641b;background:#fff6ef}
+.lookgrid input{width:auto}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches label{display:flex;align-items:center;gap:6px;border:2px solid transparent;border-radius:999px;padding:4px 10px 4px 4px;cursor:pointer;font-weight:600}
+.swatches label:has(input:checked){border-color:#18221b}
+.swatches input{position:absolute;opacity:0;width:1px;height:1px}
+.swatches i{width:26px;height:26px;border-radius:50%;display:inline-block}
+.gal{display:flex;flex-wrap:wrap;gap:8px}.gal .g{position:relative}.gal img,.gal video{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block;background:#222}
+.gal button{position:absolute;top:2px;right:2px;padding:2px 7px;min-height:0;font-size:13px}
+.prow{display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:6px;align-items:end}
+@media (max-width:640px){.prow{grid-template-columns:1fr 1fr}}
+.pwbox{background:#fffdf3;margin-top:10px}
+.actlog td{vertical-align:top}
+/* spacing: boxes never touch or overlap */
+.row{gap:12px}
+.row>label{flex:1 1 200px}
+.form{gap:14px 16px}
+.stack{gap:14px}
+.acts{gap:10px;margin-top:8px}
+.card{margin-bottom:0}
+.subtabs{gap:8px;margin-bottom:12px}
+button,.btn{min-height:44px}
+.repbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfaf6;display:grid;gap:4px}
+.repbox b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#5b6b60)}
+/* v23: modern admin and staff panels: grouped menu (nothing hidden off the side), centered content, calmer cards */
+:root{--bg:#f3f4ef;--r:14px}
+html,body{font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px max(16px,env(safe-area-inset-left)) 10px;box-shadow:0 2px 10px rgb(0 0 0/.15)}
+header .top{max-width:1100px;margin:0 auto}
+header h1{font-size:20px;letter-spacing:.01em}
+header h1::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--blaze);margin-right:8px;vertical-align:middle}
+nav#tabs{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 22px;overflow:visible;padding:10px 0 0}
+nav#tabs .ng{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+nav#tabs .ng>span{font:700 11px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#a9c3b0;margin-right:4px}
+nav#tabs .ng>div{display:flex;flex-wrap:wrap;gap:4px}
+nav#tabs button{min-height:36px;border:0;border-radius:8px;padding:6px 10px;background:transparent;color:#e3ece5;font:600 14px system-ui}
+nav#tabs button:hover{background:rgb(255 255 255/.08)}
+nav#tabs button[aria-current="true"]{background:#fff;color:var(--pine);border-bottom:0}
+main{max-width:1100px}
+h2{font-size:26px;letter-spacing:-.01em}
+.card{border-radius:var(--r);border-color:#e1e4dc;box-shadow:0 1px 2px rgb(0 0 0/.04),0 6px 16px rgb(0 0 0/.05);padding:16px}
+button,.btn{border-radius:10px}
+.pill{border-radius:999px}
+.kpi{border-radius:var(--r);box-shadow:0 1px 2px rgb(0 0 0/.04)}
+.form>label,.row>label{min-width:0}
+table{background:#fff;border-radius:12px;overflow:hidden}
+th{background:#f6f7f2;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+#ivsum dl{margin:0}
+body.staff header{background:#2c4a5e}
+body.staff header h1::before{background:#9bd1ff}
+@media (max-width:820px){header{position:static}}
+
+.m27kill,.m27flag{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.m27kill.on{background:#fbe9e6;border-radius:10px;padding:10px}
+.m27on{color:var(--ok);font-weight:700}.m27off{color:var(--bad);font-weight:700}
+.m27ev{display:grid;gap:6px;margin:6px 0}
+.m27msg{background:#f4f6f2;border-radius:10px;padding:8px 10px;overflow-wrap:anywhere}
+.m27msg.rep{border:2px solid var(--bad)}
+.m27dec,.m27acct{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:8px;margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+button[aria-pressed=true]{background:var(--pine);color:#fff}
+@media (max-width:640px){.m27kill button,.m27flag button,.m27dec button{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Wisconsin Outdoors admin</h1><small id="who"></small></div>
+  <nav id="tabs" aria-label="Admin sections"></nav>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+<script>
+"use strict";
+const TABS=[["today","Today"],["inbox","Inbox"],["accounts","Accounts"],["posts","Posts"],["community","Reports & forums"],["money","Money & taxes"],["invoices","Invoices"],["ads","Ad calendar"],["listings","Listings"],["founding","Founding 50"],["giveaways","Giveaways"],["sponsors","Sponsors"],["events","Events"],["wall","Kids wall"],["imports","Business import"],["staff","Staff"],["activity","Activity log"],["settings","Settings"]];
+let tab=location.hash.slice(1)||"today", SUM=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=c=>c==null?"":"$"+(c/100).toFixed(2);
+const when=iso=>iso?new Date(iso).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}):"";
+const day=iso=>iso?new Date(iso).toLocaleDateString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",year:"numeric"}):"";
+function toast(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
+async function call(path,opt={}){
+  const o={method:opt.method||"GET",headers:{"x-wo-admin":"1"}};
+  if(opt.body!==undefined){if(opt.raw){o.body=opt.body;o.headers["content-type"]=opt.type}else{o.body=JSON.stringify(opt.body);o.headers["content-type"]="application/json"}}
+  const r=await fetch(path,o);let j;try{j=await r.json()}catch{j={ok:false,error:"The server sent an unexpected answer ("+r.status+")."}}
+  if(!j.ok&&opt.quiet!==true)toast(j.error||"That didn't work.");return j}
+function navRender(){
+  const counts={inbox:(SUM?.newSubmissions||[]).reduce((a,b)=>a+b.n,0),ads:(SUM?.bookings||[]).find(b=>b.status==="requested")?.n||0,invoices:SUM?.unpaid?.n||0,posts:SUM?.pendingPosts||0,community:SUM?.openReports||0,accounts:(SUM?.accounts||[]).filter(a=>a.status==="pending").reduce((x,a)=>x+a.n,0)};
+  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${k===tab}">${l}${counts[k]?`<span class="n">${counts[k]}</span>`:""}</button>`).join("")}
+async function go(t){tab=t;location.hash=t;navRender();$("#main").innerHTML='<div class="empty">Loading…</div>';try{await VIEWS[t]()}catch(e){$("#main").innerHTML='<div class="card">Something went wrong: '+esc(e.message)+'</div>'}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)go(b.dataset.tab)});
+
+// Shrinks a photo in the browser before it is saved (keeps the database small).
+function shrink(file,max=1600,q=.82){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error("Could not read that photo")),"image/jpeg",q);URL.revokeObjectURL(img.src)};img.onerror=()=>rej(new Error("Could not read that photo"));img.src=URL.createObjectURL(file)})}
+async function uploadPhoto(input){const f=input.files[0];if(!f)return null;const b=await shrink(f);const j=await call("/api/media?caption="+encodeURIComponent(f.name),{method:"POST",body:b,raw:true,type:"image/jpeg"});return j.ok?j.id:null}
+
+const VIEWS={};
+VIEWS.today=async()=>{
+  SUM=await call("/api/summary");navRender();if(!SUM.ok)return;
+  $("#who").textContent=whoText();
+  const inbox=(SUM.newSubmissions||[]).map(x=>`<li>${x.n} ${esc(label(x.kind))}</li>`).join("")||"<li>Nothing new</li>";
+  const b=Object.fromEntries((SUM.bookings||[]).map(x=>[x.status,x.n]));
+  const ls=Object.fromEntries((SUM.listings||[]).map(x=>[x.status,x.n]));
+  $("#main").innerHTML=`<h2>Today</h2><div class="grid">
+   <div class="card"><h3>New in your inbox</h3><ul style="margin:0;padding-left:18px">${inbox}</ul><div><button data-tab="inbox">Open inbox</button></div></div>
+   <div class="card"><h3>Business of the Week / Month</h3><span>${b.requested||0} new request(s) · ${b.held||0} waiting for payment</span><div><button data-tab="ads">Open ad calendar</button></div></div>
+   ${SUM.unpaid?`<div class="card"><h3>Invoices</h3><span>${SUM.unpaid.n} sent and not paid yet (${money(SUM.unpaid.c)})</span><div><button data-tab="invoices">Open invoices</button></div></div>`:""}
+   <div class="card ownonly"><h3>Founding partners</h3><span style="font-size:28px;font-weight:700">${SUM.founding.taken} <span class="muted" style="font-size:16px">of ${SUM.founding.cap}</span></span><div><button data-tab="founding">See founding partners</button></div></div>
+   <div class="card"><h3>Accounts</h3><span>${(SUM.accounts||[]).filter(a=>a.status!=="deleted").reduce((x,a)=>x+a.n,0)} total · ${(SUM.accounts||[]).filter(a=>a.status==="pending").reduce((x,a)=>x+a.n,0)} waiting for approval</span><span class="small muted">${SUM.late&&SUM.late.n?`<b style="color:var(--bad)">${SUM.late.n} invoice(s) late (${money(SUM.late.c)})</b>`:"Nobody is late paying."}</span><div><button data-tab="accounts">Open accounts</button></div></div>
+   <div class="card"><h3>Reports</h3><span>${SUM.openReports||0} open report(s) from members about posts, comments or forums.</span><div><button data-tab="community">Open reports &amp; forums</button></div></div>
+   <div class="card"><h3>Community posts</h3><span>${SUM.pendingPosts||0} new in the last 24 hours. Posts go live right away; take down anything that breaks the rules.</span><div><button data-tab="posts">Open posts</button></div></div>
+   <div class="card"><h3>Directory</h3><span>${ls.published||0} live · ${ls.hidden||0} hidden · ${ls.removed||0} removed</span><span class="small muted">Last business import: ${SUM.lastImport?esc(SUM.lastImport.scope)+" County, "+when(SUM.lastImport.started)+(SUM.lastImport.error?" (problem: "+esc(SUM.lastImport.error)+")":` (+${SUM.lastImport.added} new)`):"not run yet"}</span><div><button data-tab="listings">Open listings</button></div></div>
+  </div>`};
+
+const KLABEL={registration:"New sign-ups",fbpost:"Posts for our Facebook page",feedback:"Website feedback",event:"Event submissions",certificate:"Certificate requests",veteran:"Veteran nominations",volunteer:"Volunteers",sponsor:"Sponsorship",advertise:"Ad requests",listing:"New listings",claim:"Listing claims",correction:"Corrections",removal:"Removal requests",business_message:"Messages for businesses",poppn:"Popp'N requests",buckfever:"BuckFever",creator:"Creators & podcasts",general:"General"};
+const label=k=>KLABEL[k]||k;
+const APPLY={fbpost:"Approve",registration:"Mark reviewed",event:"Publish on calendar",claim:"Verify owner (mark claimed)",removal:"Remove the listing",certificate:"Approve",listing:"Mark reviewed"};
+VIEWS.inbox=async()=>{
+  const st=VIEWS.inbox.st||"new",kind=VIEWS.inbox.kind||"";
+  const j=await call(`/api/submissions?status=${st}${kind?"&kind="+kind:""}`);if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Inbox</h2><div class="row" style="margin-bottom:12px"><label>Show<select id="ist">${["new","approved","done","rejected","all"].map(s=>`<option ${s===st?"selected":""}>${s}</option>`).join("")}</select></label><label>Type<select id="iki"><option value="">All types</option>${Object.keys(KLABEL).map(k=>`<option value="${k}" ${k===kind?"selected":""}>${KLABEL[k]}</option>`).join("")}</select></label></div>
+  <div class="stack">${j.items.map(sub=>`<div class="card" data-sub="${sub.id}"><div class="row between"><b>${esc(label(sub.kind))}</b><span class="pill ${sub.status}">${sub.status}</span></div>
+   <span class="small muted">${esc(sub.ref)} · ${when(sub.created_at)}</span>
+   <dl>${Object.entries(sub.data).map(([k,v])=>`<dt>${esc(k.replace(/_/g," "))}</dt><dd>${esc(Array.isArray(v)?v.join(", "):v)}</dd>`).join("")}</dl>
+   ${sub.media_ids.length?`<div class="row">${sub.media_ids.map(id=>`<a href="/media/${id}" target="_blank"><img class="thumb" src="/media/${id}" alt="Uploaded photo"></a>`).join("")}</div>`:""}
+   ${sub.kind==="certificate"?`<span class="small muted">Wall: only the first name, age, town and achievement are ever shown, and only if the parent said yes.</span>`:""}
+   <label>Your private note<textarea rows="2" data-note>${esc(sub.admin_note||"")}</textarea></label>
+   <div class="row">${APPLY[sub.kind]?`<button class="o" data-apply="${sub.id}">${APPLY[sub.kind]}</button>`:`<button data-st="approved">Approve</button>`}
+     ${sub.kind==="certificate"?`<button class="q" data-apply="${sub.id}" data-wall="1">Approve + add to Kids wall</button>`:""}
+     ${sub.media_ids.length&&sub.kind!=="fbpost"?`<button class="q" data-apply="${sub.id}" data-photos="1">Approve + make photos public</button>`:""}
+     ${sub.kind==="fbpost"&&/business/i.test(sub.data.who_is_posting||"")?`<button class="o" data-apply="${sub.id}" data-invoice="1">Approve + make invoice</button>`:""}
+     <button class="q" data-st="done">Done</button><button class="x" data-st="rejected">Reject</button><button class="q" data-savenote>Save note</button><button class="x" data-del="/api/submissions/${sub.id}" data-delname="this inbox item">🗑 Delete</button>
+     ${sub.data.email?`<a class="btn" style="background:#fff;color:var(--pine2)" href="mailto:${esc(sub.data.email)}?subject=${encodeURIComponent("Wisconsin Outdoors – "+label(sub.kind)+" "+sub.ref)}">Email them</a>`:""}</div></div>`).join("")||'<div class="empty card">Nothing here.</div>'}</div>`;
+  $("#ist").onchange=e=>{VIEWS.inbox.st=e.target.value;go("inbox")};$("#iki").onchange=e=>{VIEWS.inbox.kind=e.target.value;go("inbox")}};
+document.addEventListener("click",async e=>{
+  const c=e.target.closest("[data-sub]");if(!c)return;const id=c.dataset.sub,note=c.querySelector("[data-note]").value;
+  const st=e.target.closest("[data-st]"),ap=e.target.closest("[data-apply]"),sv=e.target.closest("[data-savenote]");
+  if(st){const j=await call("/api/submissions/"+id,{method:"PATCH",body:{status:st.dataset.st,admin_note:note}});if(j.ok){toast("Saved");go("inbox")}}
+  if(sv){const j=await call("/api/submissions/"+id,{method:"PATCH",body:{admin_note:note}});if(j.ok)toast("Note saved")}
+  if(ap){const j=await call("/api/submissions/"+id+"/apply",{method:"POST",body:{addToWall:!!ap.dataset.wall,approvePhotos:!!ap.dataset.photos,invoice:!!ap.dataset.invoice}});if(j.ok){if(j.temp){c.insertAdjacentHTML("beforeend",pwBox(j));toast(j.message);return}toast(j.message||"Done");go("inbox")}}});
+
+VIEWS.ads=async()=>{
+  const product=VIEWS.ads.p||"botw";
+  if(!VIEWS.ads.biz){const lj=await call("/api/listings?status=published",{quiet:true});VIEWS.ads.biz=(lj.items||[]).sort((a,b)=>a.name.localeCompare(b.name))}
+  const j=await call("/api/bookings?product="+product);if(!j.ok)return;
+  const by={};j.bookings.forEach(b=>(by[b.slot_key]=by[b.slot_key]||[]).push(b));
+  const nowT=Date.now();
+  $("#main").innerHTML=`<h2>Ad calendar</h2><div class="row" style="margin-bottom:8px"><button class="${product==="botw"?"":"q"}" data-prod="botw">Business of the Week</button><button class="${product==="botm"?"":"q"}" data-prod="botm">Business of the Month</button></div>
+  <p class="small muted" style="margin:0 0 12px">${product==="botw"?"Each week runs Monday 6:00 a.m. to the next Monday 6:00 a.m., Central Time.":"Each month runs from the 1st at 6:00 a.m. to the 1st of the next month at 6:00 a.m., Central Time."} Only one business can be held or booked per ${product==="botw"?"week":"month"}. Requests are listed in the order they came in. <b>Approve &amp; hold</b> saves the date while you wait for payment. <b>Confirm (paid)</b> makes it go live on its start date.</p>
+  <div class="stack">${j.slots.map(s=>{const list=by[s.key]||[];const live=list.find(b=>b.status==="confirmed");const running=Date.parse(s.start)<=nowT&&Date.parse(s.end)>nowT;
+   return `<div class="card week ${live?"on":""}"><div class="row between"><b>${esc(s.label)}${running?' <span class="pill confirmed">running now</span>':""}</b><span class="small muted">${day(s.start)} → ${day(s.end)}</span></div>
+    ${list.length?list.map(b=>`<div class="card" style="background:#fbfaf6" data-bk="${b.id}"><div class="row between"><b>${esc(b.business)}</b><span class="pill ${b.status}">${b.status}${b.status==="held"&&b.hold_until?" until "+day(b.hold_until):""}</span></div>
+      <span class="small">${esc(b.contact||"")} · <a href="mailto:${esc(b.email||"")}">${esc(b.email||"")}</a> · ${esc(b.ref)} · asked ${when(b.created_at)}</span>
+      ${b.headline||b.blurb?`<span class="small"><b>${esc(b.headline)}</b> ${esc(b.blurb)}</span>`:""}
+      <details><summary class="small">Edit what shows on the homepage</summary><div class="form" style="margin-top:8px">
+        <label>Business name<input data-f="business" value="${esc(b.business)}"></label><label>Town<input data-f="town" value="${esc(b.town||"")}"></label>
+        <label class="full">Headline<input data-f="headline" value="${esc(b.headline||"")}"></label><label class="full">Short description<textarea data-f="blurb" rows="2">${esc(b.blurb||"")}</textarea></label>
+        <label>Link (website or Facebook)<input data-f="link" value="${esc(b.link||"")}"></label><label>Listing ID (optional)<input data-f="listing_id" value="${esc(b.listing_id||"")}"></label>
+        <label>Photo<input type="file" accept="image/*" data-photo></label>${b.image_media_id?`<img class="thumb" src="/media/${b.image_media_id}" alt="">`:""}
+        <div class="full"><button class="q" data-bact="content">Save homepage details</button></div></div></details>
+      <div class="row">${b.status==="requested"||b.status==="expired"?`<button data-bact="hold">Approve &amp; hold</button>`:""}${b.status!=="confirmed"&&b.status!=="cancelled"&&b.status!=="declined"?`<button class="o" data-bact="confirm">Confirm (paid)</button>`:""}
+        <button class="q" data-bact="invoice">Make invoice</button><button class="q" data-bact="move">Move to another date</button><button class="x" data-del="/api/bookings/${b.id}" data-delname="this booking">🗑 Delete</button>
+        ${b.status==="requested"?`<button class="x" data-bact="decline">Decline</button>`:""}${b.status==="held"||b.status==="confirmed"?`<button class="x" data-bact="cancel">Cancel</button>`:""}</div>
+      <details><summary class="small muted">History</summary><ul class="small">${b.history.map(h=>`<li>${when(h.at)}: ${esc(h.what)}</li>`).join("")}</ul></details></div>`).join(""):`<span class="small muted">Open. ${running?"Nothing is showing this week, so the homepage shows a \"Book this spot\" invitation.":""}</span>`}${live?"":`<div class="row" data-bookslot="${esc(s.key)}"><select data-booklist style="flex:1;min-width:180px"><option value="">Book a business here…</option>${(VIEWS.ads.biz||[]).map(l=>`<option value="${esc(l.id)}">${esc(l.name)}${l.town?" · "+esc(l.town):""}</option>`).join("")}</select><select data-bookst style="width:auto"><option value="confirmed">Confirmed (paid or free)</option><option value="held">Hold (waiting for payment)</option></select><button class="q" data-bookgo>Book</button></div>`}</div>`}).join("")}</div>`};
+document.addEventListener("click",async e=>{
+  const pb=e.target.closest("[data-prod]");if(pb){VIEWS.ads.p=pb.dataset.prod;go("ads");return}
+  const a=e.target.closest("[data-bact]");if(!a)return;const card=a.closest("[data-bk]"),id=card.dataset.bk,act=a.dataset.bact;
+  if(act==="invoice"){VIEWS.invoices.prefill={booking_id:id,customer:card.querySelector('[data-f="business"]').value,item:(VIEWS.ads.p==="botm"?"Business of the Month":"Business of the Week")};go("invoices");return}
+  let body={};
+  if(act==="content"){card.querySelectorAll("[data-f]").forEach(i=>body[i.dataset.f]=i.value);const ph=card.querySelector("[data-photo]");if(ph.files[0]){body.image_media_id=await uploadPhoto(ph)}}
+  if(act==="move"){const key=await ask("New start date (for a week, the Monday, like 2026-11-16; for a month, like 2026-12)");if(!key)return;body.slot_key=key.trim()}
+  if(act==="cancel"||act==="decline"){const r=await ask("Reason (private, optional)",true);if(r===null)return;body.reason=r}
+  const j=await call(`/api/bookings/${id}/${act}`,{method:"POST",body});if(j.ok){toast("Saved");go("ads")}});
+function ask(q,optional){return new Promise(res=>{const d=document.createElement("div");d.className="card";d.style.cssText="position:fixed;inset:auto 16px 16px 16px;z-index:20;box-shadow:0 10px 30px rgb(0 0 0/.3);max-width:560px;margin:auto";d.innerHTML=`<label>${esc(q)}<input id="askv"></label><div class="row"><button id="asko">OK</button><button class="q" id="askc">Cancel</button></div>`;document.body.appendChild(d);d.querySelector("#askv").focus();d.querySelector("#asko").onclick=()=>{const v=d.querySelector("#askv").value;if(!v&&!optional)return;d.remove();res(v)};d.querySelector("#askc").onclick=()=>{d.remove();res(null)}})}
+
+VIEWS.invoices=async()=>{
+  const j=await call("/api/invoices");if(!j.ok)return;const pf=VIEWS.invoices.prefill||{};VIEWS.invoices.prefill=null;
+  $("#main").innerHTML=`<h2>Invoices</h2>
+  <details class="card" ${pf.customer?"open":""}><summary><b>New invoice</b></summary><form id="invf" class="form" style="margin-top:10px">
+   <label>Customer (business)<input name="customer" required value="${esc(pf.customer||"")}"></label><label>Their email<input name="email" type="email"></label>
+   <label class="full">What it's for<input name="item" required value="${esc(pf.item||"")}" placeholder="Starter Listing, Business of the Week, microsite setup…"></label>
+   <label>Starts<input name="period_start" type="date"></label><label>Ends<input name="period_end" type="date"></label>
+   <label>Amount ($)<input name="amount" inputmode="decimal" required></label><label>Setup fee ($, optional)<input name="setup" inputmode="decimal"></label>
+   <label>Pay by<input name="due_date" type="date"></label><label class="row" style="font-weight:600"><input type="checkbox" name="recurring" style="width:auto"> Monthly service (new invoice each month)</label>
+   <input type="hidden" name="booking_id" value="${esc(pf.booking_id||"")}"><label class="full">Private notes<textarea name="notes" rows="2"></textarea></label>
+   <div class="full"><button class="o">Create invoice</button></div></form></details>
+  <div class="tablewrap" style="margin-top:12px"><table class="stackt"><thead><tr><th>Invoice</th><th>Customer</th><th>For</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+  ${j.items.map(i=>`<tr data-inv="${i.id}"><td><b>${esc(i.number)}</b><br><span class="small muted">${day(i.created_at)}${i.due_date?" · due "+esc(i.due_date):""}</span></td><td data-l="Customer">${esc(i.customer)}</td><td data-l="For">${esc(i.item)}${i.period_start?`<br><span class="small muted">${esc(i.period_start)} – ${esc(i.period_end||"")}</span>`:""}</td><td>${money(i.amount_cents+i.setup_cents)}${i.net_cents!=null?`<br><span class="small muted">net ${money(i.net_cents)}</span>`:""}</td><td><span class="pill ${i.status}">${i.status}</span>${i.payment_ref?`<br><span class="small muted">${esc(i.payment_ref)}</span>`:""}</td>
+   <td><div class="row"><button class="q" data-iact="text">Email text</button>${i.status==="draft"?`<button class="q" data-iact="sent">Mark sent</button>`:""}${i.status==="sent"||i.status==="draft"?`<button class="o" data-iact="paid">Mark paid</button>`:""}${i.status!=="void"&&i.status!=="paid"?`<button class="x" data-iact="void">Void</button>`:""}${i.status==="paid"?`<button class="x" data-iact="refunded">Refunded</button>`:""}${i.status!=="paid"&&i.status!=="refunded"?`<button class="x" data-del="/api/invoices/${i.id}" data-delname="invoice ${esc(i.number)}">🗑 Delete</button>`:""}</div></td></tr>`).join("")||'<tr><td colspan="6" class="empty">No invoices yet.</td></tr>'}
+  </tbody></table></div><div id="invtext"></div>`;
+  $("#invf").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.recurring=!!e.target.recurring.checked;const r=await call("/api/invoices",{method:"POST",body:f});if(r.ok){toast("Invoice "+r.number+" created");go("invoices")}}};
+document.addEventListener("click",async e=>{
+  const a=e.target.closest("[data-iact]");if(!a||a.dataset.iact==="delete")return;const id=a.closest("[data-inv]").dataset.inv,act=a.dataset.iact;
+  if(act==="text"){const j=await call(`/api/invoices/${id}/text`);if(!j.ok)return;$("#invtext").innerHTML=`<div class="card" style="margin-top:12px"><h3>Invoice email</h3><span class="small muted">Copy this into an email to ${esc(j.to||"the customer")} from wisconsinoutdoors88@gmail.com. Nothing is sent from here.</span><pre id="invpre">${esc(j.text)}</pre><div class="row"><button id="cpy">Copy text</button>${j.to?`<a class="btn" href="mailto:${esc(j.to)}?subject=${encodeURIComponent(j.subject)}&body=${encodeURIComponent(j.text)}">Open in my email</a>`:""}</div></div>`;$("#cpy").onclick=()=>navigator.clipboard.writeText(j.text).then(()=>toast("Copied"),()=>toast("Select the text and copy it"));$("#invtext").scrollIntoView({behavior:"smooth"});return}
+  let body={status:act};
+  if(act==="paid"){const ref=await ask("Venmo transaction ID (or other payment reference)");if(!ref)return;const fee=await ask("Fee Venmo took, in dollars (optional)",true);body.payment_ref=ref;body.fee=fee}
+  const j=await call(`/api/invoices/${id}`,{method:"PATCH",body});if(j.ok){toast("Saved");go("invoices")}});
+
+const CATS=["Bait & tackle","Hunting & archery","Outdoor gear","Boats & marinas","Camping & RV","Taxidermy","Fishing guide","Cabins & Airbnb","Restaurant","Small shop","Podcast","Creator","Out-of-state"];
+VIEWS.listings=async()=>{
+  const q=VIEWS.listings.q||"",st=VIEWS.listings.st||"any";
+  const j=await call(`/api/listings?q=${encodeURIComponent(q)}&status=${st}`);if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Listings</h2><div class="row" style="margin-bottom:12px"><input id="lq" placeholder="Search name, town or county" value="${esc(q)}" style="flex:1;min-width:180px"><select id="lst" style="width:auto">${[["any","All"],["published","Live"],["hidden","Hidden"],["removed","Removed"],["claimed","Claimed"],["founding","Founding partners"]].map(([v,l])=>`<option value="${v}" ${v===st?"selected":""}>${l}</option>`).join("")}</select><button id="lgo">Search</button><button class="q" id="lnew">Add a listing</button></div>
+  <p class="small muted" style="margin:0 0 12px">Free listings go live without your approval and appear in the directory and business map without an outside website or social link. Hide anything you don't want. Editing a listing locks it, so the automatic import never changes your edits.</p>
+  <div class="stack">${j.items.map(l=>`<details class="card" data-ls="${esc(l.id)}"><summary class="row between" style="cursor:pointer"><span><b>${esc(l.name)}</b> <span class="small muted">${esc(l.category||"")} · ${esc(l.town||"")}${l.county?" · "+esc(l.county)+" Co.":""}</span></span><span class="row"><span class="pill ${l.status}">${l.status}</span>${l.claimed?'<span class="pill confirmed">claimed</span>':'<span class="pill">unclaimed</span>'}${l.founding?'<span class="pill held">founding</span>':""}${l.plan!=="free"?`<span class="pill sent">${esc(l.plan)}</span>`:""}</span></summary>
+   <div class="form" style="margin-top:10px">${[["name","Name"],["category","Category"],["town","Town"],["county","County"],["address","Public address"],["phone","Public phone"],["website","Website"],["facebook","Facebook"],["lat","Latitude"],["lon","Longitude"]].map(([k,t])=>k==="category"?`<label>${t}<select data-f="category">${CATS.map(c=>`<option ${c===l.category?"selected":""}>${c}</option>`).join("")}</select></label>`:`<label>${t}<input data-f="${k}" value="${esc(l[k]??"")}"></label>`).join("")}
+    <label>Status<select data-f="status">${["published","hidden","removed"].map(s=>`<option ${s===l.status?"selected":""}>${s}</option>`).join("")}</select></label>
+    <label>Plan<select data-f="plan">${["free","starter","growth","micro-site","out-of-state starter","out-of-state growth"].map(s=>`<option ${s===l.plan?"selected":""}>${s}</option>`).join("")}</select></label>
+    <label class="full">Description<textarea data-f="description" rows="2">${esc(l.description||"")}</textarea></label>
+    <label class="row" style="font-weight:600"><input type="checkbox" data-f="claimed" ${l.claimed?"checked":""} style="width:auto"> Claimed (owner verified)</label>
+    <label class="row" style="font-weight:600"><input type="checkbox" data-f="veteran" ${l.veteran?"checked":""} style="width:auto"> Veteran-owned</label>
+    <label class="row" style="font-weight:600"><input type="checkbox" data-f="usa_made" ${l.usa_made?"checked":""} style="width:auto"> USA-made</label>
+    <label class="row" style="font-weight:600"><input type="checkbox" data-f="out_of_state" ${l.out_of_state?"checked":""} style="width:auto"> Out of state</label>
+    <label>Owner email (private)<input data-f="owner_email" value="${esc(l.owner_email||"")}"></label>
+    <label class="full">Private notes (only you see these)<textarea data-f="private_notes" rows="2">${esc(l.private_notes||"")}</textarea></label>
+    <span class="full small muted">ID ${esc(l.id)} · source: ${esc(l.source||"")}${l.license?" · "+esc(l.license):""}${l.last_checked?" · last checked "+day(l.last_checked):""}</span>
+    <div class="full row"><button data-lsave>Save</button>${l.status!=="hidden"?`<button class="x" data-lquick="hidden">Hide</button>`:`<button class="q" data-lquick="published">Put back up</button>`}</div></div></details>`).join("")||'<div class="empty card">No listings match.</div>'}</div>`;
+  $("#lgo").onclick=()=>{VIEWS.listings.q=$("#lq").value;VIEWS.listings.st=$("#lst").value;go("listings")};
+  $("#lq").onkeydown=e=>{if(e.key==="Enter")$("#lgo").click()};
+  $("#lnew").onclick=async()=>{const name=await ask("Business name");if(!name)return;const j=await call("/api/listings",{method:"POST",body:{name}});if(j.ok){toast("Added. Fill in the details.");VIEWS.listings.q=name;go("listings")}}};
+document.addEventListener("click",async e=>{
+  const s=e.target.closest("[data-lsave],[data-lquick]");if(!s)return;const card=s.closest("[data-ls]"),id=card.dataset.ls;let body={};
+  if(s.dataset.lquick)body.status=s.dataset.lquick;else card.querySelectorAll("[data-f]").forEach(i=>body[i.dataset.f]=i.type==="checkbox"?i.checked:i.value);
+  const j=await call("/api/listings/"+encodeURIComponent(id),{method:"PATCH",body});if(j.ok){toast("Saved");go("listings")}});
+
+VIEWS.founding=async()=>{
+  const j=await call("/api/listings?status=founding");const s=await call("/api/summary");if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Founding partners</h2><div class="card"><span style="font-size:28px;font-weight:700">${s.founding.taken} of ${s.founding.cap} spots taken</span><span class="small muted">The first ${s.founding.cap} keep their rate for life. The site will not let you add a 51st. The rate you type here is their locked rate. Keep it the same on every invoice.</span>
+   <div class="row"><input id="fid" placeholder="Listing ID (from Listings)" style="flex:1;min-width:160px"><input id="frate" placeholder="Locked rate, e.g. Starter $5/mo" style="flex:1;min-width:160px"><button class="o" id="fadd">Add founding partner</button></div></div>
+   <div class="stack" style="margin-top:12px">${j.items.map(l=>`<div class="card row between" data-fd="${esc(l.id)}"><span><b>${esc(l.name)}</b><br><span class="small muted">Locked rate: ${esc(l.founding_rate||"(not written down)")} · since ${day(l.founding_since)}</span></span><button class="x" data-fdrem>Remove</button></div>`).join("")||'<div class="empty card">No founding partners yet.</div>'}</div>`;
+  $("#fadd").onclick=async()=>{const r=await call(`/api/listings/${encodeURIComponent($("#fid").value.trim())}/founding`,{method:"POST",body:{founding:true,rate:$("#frate").value}});if(r.ok){toast("Founding partner added");go("founding")}}};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-fdrem]");if(!b)return;const id=b.closest("[data-fd]").dataset.fd;const ok=await ask('Type REMOVE to take them off the founding list');if(ok!=="REMOVE")return;const j=await call(`/api/listings/${encodeURIComponent(id)}/founding`,{method:"POST",body:{founding:false}});if(j.ok){toast(j.note||"Removed");go("founding")}});
+
+function simpleCrud(name,path,fields,title,help){
+  VIEWS[name]=async()=>{const j=await call(path);if(!j.ok)return;
+   const formHtml=(o={})=>fields.map(([k,t,type,opts])=>type==="select"?`<label>${t}<select data-f="${k}">${opts.map(x=>`<option ${x===o[k]?"selected":""}>${x}</option>`).join("")}</select></label>`:type==="area"?`<label class="full">${t}<textarea data-f="${k}" rows="2">${esc(o[k]||"")}</textarea></label>`:type==="photo"?`<label>${t}<input type="file" accept="image/*" data-photo="${k}"><input type="hidden" data-f="${k}" value="${esc(o[k]||"")}"></label>`:`<label>${t}<input data-f="${k}" ${type?`type="${type}"`:""} value="${esc(o[k]??"")}"></label>`).join("");
+   $("#main").innerHTML=`<h2>${title}</h2>${help?`<p class="small muted" style="margin:0 0 12px">${help}</p>`:""}<details class="card" data-crud="new"><summary><b>Add new</b></summary><div class="form" style="margin-top:10px">${formHtml()}<div class="full"><button class="o" data-csave>Save</button></div></div></details>
+   <div class="stack" style="margin-top:12px">${j.items.map(o=>`<details class="card" data-crud="${esc(o.id)}"><summary class="row between"><b>${esc(o.title||o.name||o.first_name)}</b><span class="pill ${o.status}">${o.status}</span></summary><div class="form" style="margin-top:10px">${formHtml(o)}<div class="full row"><button data-csave>Save</button><button class="x" data-del="${path}/${encodeURIComponent(o.id)}" data-delname="${esc(o.title||o.name||o.first_name)}">🗑 Delete</button></div></div></details>`).join("")||'<div class="empty card">Nothing yet.</div>'}</div>`;
+   VIEWS[name].path=path};
+}
+simpleCrud("sponsors","/api/sponsors",[["name","Sponsor name"],["tier","Level",null],["role_text","What they support"],["website","Website"],["logo_media_id","Logo","photo"],["starts","Sponsorship starts","date"],["ends","Sponsorship ends","date"],["status","Status","select",["active","ended","hidden"]],["private_notes","Private notes","area"]],"Sponsors","Active sponsors show in \"Our community sponsors\" on the homepage and the Sponsors page for their whole term. Sponsors who asked to stay private: set them to hidden.");
+simpleCrud("events","/api/events",[["title","Event name"],["starts","Starts","datetime-local"],["ends","Ends","datetime-local"],["venue","Where"],["town","Town"],["county","County"],["lat","Latitude"],["lon","Longitude"],["category","Type"],["admission","Admission","select",["free","paid","unknown"]],["price_text","Price"],["fees_note","Other costs (park pass, parking, registration)"],["registration_url","Registration link"],["source_url","Official event page"],["organizer","Organizer"],["status","Status","select",["published","pending","cancelled","hidden"]],["description","Short description (your own words)","area"]],"Events","Only mark \"free\" when attending is really free. If a park pass or parking is needed, put that under other costs.");
+simpleCrud("wall","/api/wall",[["first_name","First name only"],["age","Age"],["place","Town, county or state"],["year","Year"],["story","What they did","area"],["status","Status","select",["published","hidden"]]],"Young Outdoorsmen Wall","First names only, never last names, faces or schools. Only add a kid when a parent said yes.");
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-csave]");if(!b)return;const card=b.closest("[data-crud]"),id=card.dataset.crud,path=VIEWS[tab].path;const body={};
+  for(const ph of card.querySelectorAll("[data-photo]"))if(ph.files[0]){const mid=await uploadPhoto(ph);if(mid)card.querySelector(`[data-f="${ph.dataset.photo}"]`).value=mid}
+  card.querySelectorAll("[data-f]").forEach(i=>body[i.dataset.f]=i.value);
+  const j=await call(id==="new"?path:path+"/"+encodeURIComponent(id),{method:id==="new"?"POST":"PATCH",body});if(j.ok){toast("Saved");go(tab)}});
+
+VIEWS.imports=async()=>{
+  const j=await call("/api/imports");if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Business import</h2><div class="card"><span>Every hour the site looks up real outdoor businesses (bait &amp; tackle, hunting, outdoor gear, boats &amp; marinas, campgrounds, taxidermy) in one Wisconsin county from OpenStreetMap, a free public map. All 72 counties get checked about every 3 days. New ones go live as <b>Unclaimed</b>. Nothing you edited is ever overwritten.</span>
+   <span class="small muted">${j.osmListings} businesses found so far · next county: ${esc(j.nextCounty)} · data credit shown on the site: ${esc(j.license)}</span><div><button class="o" id="irun">Check the next county now</button></div></div>
+   <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>When</th><th>County</th><th>New</th><th>Updated</th><th>Problem</th></tr></thead><tbody>${j.runs.map(r=>`<tr><td>${when(r.started)}</td><td>${esc(r.scope)}</td><td>${r.added}</td><td>${r.updated}</td><td>${esc(r.error||"")}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">Not run yet.</td></tr>'}</tbody></table></div>`;
+  $("#irun").onclick=async e=>{e.target.disabled=true;e.target.textContent="Checking…";const r=await call("/api/imports/run",{method:"POST",body:{}});if(r.ok)toast(r.result.error?("Problem: "+r.result.error):(r.result.county+": "+r.result.added+" new, "+r.result.updated+" updated"));go("imports")}};
+
+VIEWS.settings=async()=>{
+  const j=await call("/api/settings");if(!j.ok)return;const s=j.settings;
+  $("#main").innerHTML=`<h2>Settings</h2><form id="setf" class="card form">
+   <label>Business of the Week price (shown on the site)<input name="botw_price" value="${esc(s.botw_price)}" placeholder="e.g. $25 per week (blank = ask for price)"></label>
+   <label>Business of the Month price<input name="botm_price" value="${esc(s.botm_price)}" placeholder="e.g. $75 per month"></label>
+   <label>Venmo for invoices<input name="venmo_handle" value="${esc(s.venmo_handle)}"></label>
+   <label>Homepage carousel price<input name="price_carousel" value="${esc(s.price_carousel||"")}"></label>
+   <label>Sponsor price<input name="price_sponsor" value="${esc(s.price_sponsor||"")}"></label>
+   <label>Business Facebook post price<input name="price_fbpost" value="${esc(s.price_fbpost||"")}"></label>
+   <label>Optional setup price<input name="price_setup" value="${esc(s.price_setup||"")}"></label>
+   <label>Extra design work price<input name="price_design" value="${esc(s.price_design||"")}"></label>
+   <label>Make monthly invoices this many days early<input name="invoice_days_before" inputmode="numeric" value="${esc(s.invoice_days_before||"7")}"></label>
+   <label>An invoice is late this many days after it's due<input name="grace_days" inputmode="numeric" value="${esc(s.grace_days||"7")}"></label>
+   <span class="full small muted">Monthly plan prices (Starter $5 founder / $9, Growth $15 founder / $25, Out-of-state $10 / $30, Creator & Podcast $3 / $7) are set in the site code. To change them, update the site code, or set a different price on one account in Accounts.</span>
+   <label>Terms last changed (date)<input name="terms_version" type="date" value="${esc(s.terms_version||"")}"></label>
+   <span class="full small muted">When you change the Terms page, put today's date here. Every member sees a short notice ("Our Terms were updated") the next time they visit, with a link to read them. Members who keep using the site after the notice agree to the new Terms.</span>
+   <label>Days to hold an approved ad date while waiting for payment<input name="hold_days" inputmode="numeric" value="${esc(s.hold_days)}"></label>
+   <label>Automatic business import<select name="import_paused"><option value="0" ${s.import_paused!=="1"?"selected":""}>On</option><option value="1" ${s.import_paused==="1"?"selected":""}>Paused</option></select></label>
+   <label>Founding Partner spots (how many)<input name="founding_cap" type="number" min="0" max="1000" value="${esc(s.founding_cap||50)}"></label><span class="full small muted">Founding Partners lock in their founder price. Raise this number any time to allow more than 50 (for example 75 or 100). Lowering it never removes anyone already in.</span>
+   <div class="full"><button class="o">Save settings</button></div></form>`;
+  $("#setf").onsubmit=async e=>{e.preventDefault();const r=await call("/api/settings",{method:"POST",body:Object.fromEntries(new FormData(e.target))});if(r.ok)toast("Saved")}};
+
+
+// ================= Accounts (the old app's Businesses / Members / ... section) =================
+const ATYPES=[["all","All"],["business","Businesses"],["outofstate","Out-of-state"],["nonprofit","Nonprofits"],["member","Members"],["creator","Creators"],["podcast","Podcasts"]];
+const ASTAT=[["any","All statuses"],["pending","In review"],["active","Active"],["pastdue","Past due"],["reserved","Reserved (not billing yet)"],["comped","Comped"],["founding","Founding Partners"],["suspended","Suspended"],["disabled","Disabled until paid"],["banned","Banned"],["cancelled","Cancelled"]];
+const BILL={free:"Free",paid:"Paid monthly",comped:"Comped (free)",never:"Never charge",reserved:"Reserved · not billing yet"};
+VIEWS.accounts=async()=>{
+  const V=VIEWS.accounts,type=V.type||"all",st=V.st||"any",q=V.q||"";
+  const j=await call(`/api/accounts?type=${type}&status=${st}&q=${encodeURIComponent(q)}`);if(!j.ok)return;
+  const cnt=Object.fromEntries(j.counts.map(c=>[c.type,c.n]));V.plans=j.plans;
+  $("#main").innerHTML=`<h2>Accounts</h2>
+  <div class="subtabs">${ATYPES.map(([k,l])=>`<button data-atype="${k}" aria-pressed="${k===type}">${l}${k!=="all"&&cnt[k]?" ("+cnt[k]+")":""}</button>`).join("")}</div>
+  <div class="row" style="margin-bottom:10px"><input id="aq" placeholder="Search name, email or number (WO-B-0001)" value="${esc(q)}" style="flex:1;min-width:200px"><select id="ast" style="width:auto">${ASTAT.map(([v,l])=>`<option value="${v}" ${v===st?"selected":""}>${l}</option>`).join("")}</select><button id="ago">Search</button></div>
+  <p class="small muted" style="margin:0 0 10px">🔒 Billing, comped status, balances and notes are only visible here. The public site never shows that anyone is free or comped, or what anyone pays. Passwords are never visible: you can only make a new temporary one. Founding Partners: ${j.founding.taken} of ${j.founding.cap}.</p>
+  <details class="card" style="margin-bottom:12px"><summary><b>+ Add an account by hand</b> <span class="small muted">(for example a comped business)</span></summary><form id="anew" class="form" style="margin-top:10px">
+   <label>Type<select name="type">${ATYPES.slice(1).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label><label>Name<input name="name" required></label>
+   <label>Email<input name="email" type="email"></label><label>Phone<input name="phone"></label><label>Town<input name="town"></label><label>County<input name="county"></label>
+   <label>Plan<select name="plan">${Object.entries(j.plans).map(([k,p])=>`<option value="${k}">${esc(p.name)}</option>`).join("")}</select></label>
+   <label>Billing<select name="billing"><option value="free">Free</option><option value="comped">Comped (free)</option><option value="never">Never charge</option><option value="reserved">Reserved (bill later)</option><option value="paid">Paid monthly</option></select></label>
+   <label>Monthly price $ (blank = plan price)<input name="price" inputmode="decimal"></label>
+   <label class="row" style="font-weight:600"><input type="checkbox" name="make_listing" checked style="width:auto"> Also make a directory listing</label>
+   <label class="full">Private notes<textarea name="notes" rows="2"></textarea></label><div class="full"><button class="o">Add account</button></div></form></details>
+  <div class="stack">${j.items.map(a=>acctCard(a,j.plans)).join("")||'<div class="empty card">No accounts match.</div>'}</div>`;
+  $("#ago").onclick=()=>{V.q=$("#aq").value;V.st=$("#ast").value;go("accounts")};$("#aq").onkeydown=e=>{if(e.key==="Enter")$("#ago").click()};
+  $("#ast").onchange=()=>$("#ago").click();
+  $("#anew").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.make_listing=!!e.target.make_listing.checked;const r=await call("/api/accounts",{method:"POST",body:f});if(r.ok){toast("Added "+r.number);if(r.temp){e.target.insertAdjacentHTML("afterend",pwBox(r));return}go("accounts")}}};
+function acctCard(a,plans){
+  const p=plans[a.plan]||{name:a.plan},owed=a.owed_cents||0,late=a.late_invoices>0;
+  const st=a.status==="pending"?"in review":a.status==="disabled"?"disabled until paid":a.status;
+  const bill=a.billing==="paid"?(late?`<span class="pill late">⚠ Past due · ${money(owed)} owed</span>`:a.paid_thru?`<span class="pill paid">✓ Paid thru ${esc(a.paid_thru)}</span>`:`<span class="pill sent">Waiting for first payment</span>`):`<span class="pill ${a.billing}">${esc(BILL[a.billing]||a.billing)}</span>`;
+  const isBiz=a.type==="business"||a.type==="outofstate"||a.type==="nonprofit";
+  return `<div class="card" data-acct="${esc(a.id)}">
+   <div class="row between"><span><b style="font-size:17px">${esc(a.name)}</b> <span class="pill ${a.status}">${esc(st)}</span></span><span class="pill num">${esc(a.number)}</span></div>
+   <div class="row">${a.plan!=="free"&&a.plan!=="member"?`<span class="pill plan">${esc(p.name)}</span>`:""}${a.founding?`<span class="pill founder">⭐ Founder #${String(a.founding_no||"").padStart(3,"0")}</span>`:""}${a.featured?`<span class="pill featured">Featured</span>`:""}${bill}${a.listing_id&&a.listing_status&&a.listing_status!=="published"?`<span class="pill hidden">listing ${esc(a.listing_status)}</span>`:""}</div>
+   <span class="small">${a.email?`<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>`:"no email"}${a.town?" · "+esc(a.town):""}${a.county?" · "+esc(a.county)+(/county|state/i.test(a.county)?"":" Co."):""} · ${money(a.price_cents)}/mo${a.next_bill_date&&a.billing==="paid"?" · next invoice "+esc(a.next_bill_date):""} · joined ${day(a.created_at)}${a.has_password?"":" · no login yet"}</span>
+   ${a.notes?`<div class="note">📝 ${esc(a.notes)}</div>`:""}
+   <div class="acts">
+    ${a.status==="pending"?`<button class="g" data-aact="approve">✅ Approve</button>`:""}
+    <button class="b" data-aact="mark_paid">💲 Mark paid</button>
+    ${a.billing==="comped"?`<button class="g" data-aact="uncomp">🎁 Uncomp</button>`:`<button class="g" data-aact="comp">🎁 Comp</button>`}
+    ${a.billing==="reserved"||(a.billing==="free"&&a.price_cents>0)?`<button class="b" data-aact="start_billing">📅 Start billing</button>`:""}
+    <button class="b" data-aact="invoice">🧾 Make invoice</button>
+    <button class="k" data-aact="notes">📝 Notes</button><button class="k" data-aact="edit">✏️ Edit</button>
+    ${a.status==="suspended"||a.status==="disabled"||a.status==="cancelled"?`<button class="g" data-aact="reactivate">▶ Reactivate</button>`:a.status!=="banned"?`<button class="r" data-aact="suspend">⊗ Suspend</button>${a.billing==="paid"?`<button class="r" data-aact="disable">🔒 Disable until paid</button>`:""}`:""}
+    ${a.status==="banned"?`<button class="k" data-aact="unban">Unban</button>`:`<button class="k" data-aact="ban">🚫 Ban</button>`}
+    ${a.email?`<button class="b" data-aact="reset_password">🔑 Reset PW</button>`:""}
+    ${isBiz&&a.listing_id?(a.listing_status==="published"?`<button class="r" data-aact="takedown">🚫 Take down listing</button>`:`<button class="g" data-aact="putback">👁 Put back up</button>`):""}
+    ${a.type==="business"?(a.founding?`<button class="k" data-aact="founding_off">Remove Founder</button>`:`<button class="p" data-aact="founding_on">⭐ Make Founder</button>`):""}
+    ${a.billing==="paid"?`<button class="k" data-aact="cancel">Cancel plan</button>`:""}
+    <button class="r" data-aact="delete">🗑 Delete</button>
+   </div>
+   <details><summary class="small muted">History &amp; invoices</summary><ul class="small">${a.history.slice().reverse().map(h=>`<li>${when(h.at)}: ${esc(h.what)}</li>`).join("")}</ul><div data-ainv></div></details>
+   <div data-aedit></div></div>`}
+document.addEventListener("click",async e=>{
+  const tb=e.target.closest("[data-atype]");if(tb){VIEWS.accounts.type=tb.dataset.atype;go("accounts");return}
+  const b=e.target.closest("[data-aact]");if(!b)return;const card=b.closest("[data-acct]"),id=card.dataset.acct;let act=b.dataset.aact,body={};
+  if(act==="notes"){const cur=card.querySelector(".note")?.textContent.replace(/^📝 /,"")||"";card.querySelector("[data-aedit]").innerHTML=`<label>Private notes<textarea rows="4" data-nt>${esc(cur)}</textarea></label><div class="row"><button data-asave="notes">Save notes</button></div>`;return}
+  if(act==="edit"){const pl=VIEWS.accounts.plans;card.querySelector("[data-aedit]").innerHTML=`<div class="form" style="margin-top:8px"><label>Name<input data-ae="name"></label><label>Email<input data-ae="email" type="email"></label><label>Phone<input data-ae="phone"></label><label>Town<input data-ae="town"></label><label>County<input data-ae="county"></label><label>Type<select data-ae="type">${ATYPES.slice(1).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label><label>Plan<select data-ae="plan">${Object.entries(pl).map(([k,p])=>`<option value="${k}">${esc(p.name)}</option>`).join("")}</select></label><label>Monthly price $<input data-ae="price" inputmode="decimal"></label><label>Next invoice date<input data-ae="next_bill_date" type="date"></label><label>Paid through<input data-ae="paid_thru" type="date"></label><label class="row" style="font-weight:600"><input type="checkbox" data-ae="featured" style="width:auto"> Featured</label><div class="full"><button data-asave="edit">Save changes</button></div></div>`;
+    const j=await call(`/api/accounts?q=${encodeURIComponent(card.querySelector(".pill.num").textContent)}`);const a=j.items&&j.items[0];if(a)card.querySelectorAll("[data-ae]").forEach(i=>{const k=i.dataset.ae;if(i.type==="checkbox")i.checked=!!a.featured;else i.value=k==="price"?(a.price_cents/100).toFixed(2):(a[k]??"")});return}
+  if(act==="mark_paid"){const ref=await ask("Venmo transaction ID (or other payment reference)");if(!ref)return;const amt=await ask("Amount paid in $ (leave blank if it matches their open invoice or monthly price)",true);if(amt===null)return;const fee=await ask("Fee Venmo took, in $ (optional)",true);if(fee===null)return;body={payment_ref:ref,amount:amt,fee}}
+  if(act==="invoice"){const amt=await ask("Amount in $ (blank = their monthly price)",true);if(amt===null)return;const item=await ask("What it's for (blank = their plan)",true);if(item===null)return;body={amount:amt,item}}
+  if(act==="start_billing"){const f=await ask("First invoice date (YYYY-MM-DD). Blank = today.",true);if(f===null)return;body={first:f.trim()}}
+  if(act==="suspend"||act==="ban"){const r=await ask("Reason (private, optional)",true);if(r===null)return;body={reason:r}}
+  if(act==="delete"){const c=await ask("Type DELETE to delete this account. Money records are kept.");if(c!=="DELETE")return;body={confirm:"DELETE"}}
+  if(act==="cancel"){const c=await ask("Type CANCEL to end their paid plan"+(card.querySelector(".pill.founder")?" (their founding rate ends too)":""));if(c!=="CANCEL")return}
+  if(act==="founding_on"||act==="founding_off"){body={on:act==="founding_on"};act="founding"}
+  const j=await call(`/api/accounts/${encodeURIComponent(id)}/${act}`,{method:"POST",body});if(!j.ok)return;
+  if(j.temp){card.querySelector("[data-aedit]").innerHTML=pwBox(j);return}
+  toast(j.message||"Saved");go("accounts")});
+document.addEventListener("click",async e=>{
+  const s=e.target.closest("[data-asave]");if(!s)return;const card=s.closest("[data-acct]"),id=card.dataset.acct;let body={};
+  if(s.dataset.asave==="notes")body.notes=card.querySelector("[data-nt]").value;
+  else card.querySelectorAll("[data-ae]").forEach(i=>body[i.dataset.ae]=i.type==="checkbox"?i.checked:i.value);
+  const j=await call(`/api/accounts/${encodeURIComponent(id)}`,{method:"PATCH",body});if(j.ok){toast("Saved");go("accounts")}});
+document.addEventListener("toggle",async e=>{const d=e.target;if(!d.matches||!d.matches("[data-acct] details")||!d.open)return;const box=d.querySelector("[data-ainv]");if(!box||box.dataset.done)return;box.dataset.done=1;
+  const j=await call(`/api/accounts/${encodeURIComponent(d.closest("[data-acct]").dataset.acct)}/invoices`);if(!j.ok)return;
+  box.innerHTML=j.items.length?`<b class="small">Invoices</b><ul class="small">${j.items.map(i=>`<li>${esc(i.number)} · ${money(i.amount_cents+i.setup_cents)} · <span class="pill ${i.status}">${i.status}</span>${i.period_start?" · "+esc(i.period_start)+" to "+esc(i.period_end||""):""}${i.payment_ref?" · "+esc(i.payment_ref):""}</li>`).join("")}</ul>`:'<span class="small muted">No invoices yet.</span>'},true);
+
+// ================= Community posts =================
+VIEWS.posts=async()=>{
+  const st=VIEWS.posts.st||"published";const j=await call("/api/posts?status="+st);if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Community posts</h2><div class="subtabs">${[["published","Live"],["hidden","Taken down"],["all","All"]].map(([k,l])=>`<button data-pst="${k}" aria-pressed="${k===st}">${l}</button>`).join("")}</div>
+  <p class="small muted" style="margin:0 0 10px">Members agree to the posting rules when they join, so their posts go live right away. If a post breaks the rules, tap <b>Take down</b>. For repeat or serious problems, <b>Suspend</b> the member (they can't post until you reactivate them) or <b>Ban</b> them (all their posts come down and their email can't sign up again). You can undo all of these in Accounts.</p>
+  <div class="stack">${j.items.map(p=>`<div class="card" data-post="${esc(p.id)}" data-pacct="${esc(p.account_id||"")}"><div class="row between"><b>${esc(p.author)} <span class="small muted">${esc(p.number||"")}</span></b><span class="pill ${p.status==="published"?"published":p.status}">${p.status==="published"?"live":p.status==="hidden"?"taken down":p.status}</span></div>
+   <span class="small muted">${esc(p.kind||"")}${p.county?" · "+esc(p.county)+" County":""} · ${when(p.created_at)}${p.email?" · "+esc(p.email):""}</span><div class="note">${esc(p.body)}</div>
+   ${(p.media||[]).length?`<div class="row">${p.media.map(m=>m.kind==="video"?`<video class="thumb" src="/media/${m.id}" controls playsinline preload="metadata" style="width:160px;height:auto"></video>`:`<a href="/media/${m.id}" target="_blank"><img class="thumb" src="/media/${m.id}" alt="Photo in this post"></a>`).join("")}</div>`:""}
+   <span class="small muted">❤️ ${p.likes||0} likes · 💬 ${p.comments||0} comments (manage comments in Reports &amp; forums)</span>
+   <div class="acts">${p.status==="published"?`<button class="r" data-pact="hidden">🚫 Take down</button>`:`<button class="g" data-pact="published">👁 Put back up</button>`}<button class="r" data-pact="removed">🗑 Remove</button>${p.account_id?`<button class="r" data-pmem="suspend">⊗ Suspend member</button><button class="r" data-pmem="ban">🚫 Ban member</button>`:""}</div></div>`).join("")||'<div class="empty card">Nothing here.</div>'}</div>`};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-pmem]");if(!b)return;const c=b.closest("[data-post]"),id=c.dataset.pacct,act=b.dataset.pmem;
+  const reason=prompt(act==="ban"?"Ban this member? Their posts come down and their email can't sign up again.\n\nReason (private, optional):":"Suspend this member? They can't post until you reactivate them.\n\nReason (private, optional):");if(reason===null)return;
+  const j=await call("/api/accounts/"+encodeURIComponent(id)+"/"+act,{method:"POST",body:{reason}});if(j.ok){toast(j.message||"Saved");go("posts")}});
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-pst]");if(t){VIEWS.posts.st=t.dataset.pst;go("posts");return}
+  const b=e.target.closest("[data-pact]");if(!b)return;if(b.dataset.pact==="removed"&&!confirm("Remove this post for good? It disappears from the site and from this list."))return;const id=b.closest("[data-post]").dataset.post;const j=await call("/api/posts/"+encodeURIComponent(id),{method:"PATCH",body:{status:b.dataset.pact}});if(j.ok){toast("Saved");go("posts")}});
+
+// ================= Reports, comments & forums (v21) =================
+VIEWS.community=async()=>{
+  const st=VIEWS.community.st||"reports";const j=await call("/api/community");if(!j.ok)return;
+  const who=x=>`<b>${esc(x.author||"")}</b> <span class="small muted">${esc(x.number||"")}${x.email?" · "+esc(x.email):""} · ${when(x.created_at)}</span>`;
+  const pill=s=>`<span class="pill ${s==="published"?"published":"hidden"}">${s==="published"?"live":"hidden"}</span>`;
+  const btns=(kind,x)=>`<div class="acts">${x.status==="published"?`<button class="r" data-cact="${kind}" data-cid="${esc(x.id)}" data-cset='{"status":"hidden"}'>🚫 Hide</button>`:`<button class="g" data-cact="${kind}" data-cid="${esc(x.id)}" data-cset='{"status":"published"}'>👁 Put back</button>`}<button class="r" data-cact="${kind}" data-cid="${esc(x.id)}" data-cset='{"status":"removed"}'>🗑 Remove</button>${kind==="topic"?`<button data-cact="topic" data-cid="${esc(x.id)}" data-cset='{"pinned":${x.pinned?0:1}}'>📌 ${x.pinned?"Unpin":"Pin"}</button><button data-cact="topic" data-cid="${esc(x.id)}" data-cset='{"locked":${x.locked?0:1}}'>🔒 ${x.locked?"Unlock":"Lock"}</button>`:""}${x.account_id?`<button class="r" data-cmem="suspend" data-cacct="${esc(x.account_id)}">⊗ Suspend member</button><button class="r" data-cmem="ban" data-cacct="${esc(x.account_id)}">🚫 Ban member</button>`:""}</div>`;
+  let body="";
+  if(st==="reports")body=j.reports.map(r=>`<div class="card"><div class="row between"><b>${esc(r.reason)} · ${esc(r.object_type)}</b><span class="small muted">${when(r.created_at)}</span></div><div class="repbox"><b>Why they reported it</b><span>${esc(r.reason)}${r.details?" · "+esc(r.details):""}</span></div><div class="repbox"><b>What was reported</b>${r.target?`<span><b style="text-transform:none;font-size:14px;color:inherit">${esc(r.target.author||"")}</b>: ${esc(String(r.target.body||r.target.title||"").slice(0,300))}</span>`:'<span class="muted">That item is already gone.</span>'}</div>
+    <div class="acts">${["post","comment","topic","reply"].includes(r.object_type)?`<button class="r" data-rhide="${esc(r.object_type)}" data-rid="${esc(r.object_id)}" data-rep="${esc(r.id)}">🚫 Take it down</button>`:""}<button class="g" data-rclose="${esc(r.id)}">✓ It's fine, close the report</button></div></div>`).join("")||'<div class="empty card">No open reports. 🎉</div>';
+  if(st==="comments")body=j.comments.map(c=>`<div class="card">${who(c)} ${pill(c.status)}<div class="note">${esc(c.body)}</div>${btns("comment",c)}</div>`).join("")||'<div class="empty card">No comments yet.</div>';
+  if(st==="topics")body=j.topics.map(t=>`<div class="card">${who(t)} ${pill(t.status)} ${t.pinned?"📌":""}${t.locked?"🔒":""}<div><b>${esc(t.title)}</b> <span class="small muted">in ${esc(t.board)} · ${t.reply_count} replies</span></div><div class="note">${esc(String(t.body).slice(0,400))}</div>${btns("topic",t)}</div>`).join("")||'<div class="empty card">No forum topics yet.</div>';
+  if(st==="replies")body=j.replies.map(r=>`<div class="card">${who(r)} ${pill(r.status)}<div class="small muted">Reply in: ${esc(r.topic_title||"")}</div><div class="note">${esc(r.body)}</div>${btns("reply",r)}</div>`).join("")||'<div class="empty card">No forum replies yet.</div>';
+  $("#main").innerHTML=`<h2>Reports, comments &amp; forums</h2><div class="subtabs">${[["reports","Reports ("+j.reports.length+")"],["comments","Comments"],["topics","Forum topics"],["replies","Forum replies"]].map(([k,l])=>`<button data-cst="${k}" aria-pressed="${k===st}">${l}</button>`).join("")}</div>
+  <p class="small muted" style="margin:0 0 10px">Members' comments and forum posts go live right away. Hide anything that breaks the rules. Suspend or ban the member for repeat or serious problems (undo in Accounts).</p><div class="stack">${body}</div>`};
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-cst]");if(t){VIEWS.community.st=t.dataset.cst;go("community");return}
+  const a=e.target.closest("[data-cact]");if(a){if(a.dataset.cset.includes("removed")&&!confirm("Remove this for good? It disappears from the site and from this list."))return;const j=await call("/api/community/"+a.dataset.cact+"/"+encodeURIComponent(a.dataset.cid),{method:"PATCH",body:JSON.parse(a.dataset.cset)});if(j.ok){toast("Saved");go("community")}return}
+  const h=e.target.closest("[data-rhide]");if(h){const k=h.dataset.rhide,id=h.dataset.rid;const j=k==="post"?await call("/api/posts/"+encodeURIComponent(id),{method:"PATCH",body:{status:"hidden"}}):await call("/api/community/"+k+"/"+encodeURIComponent(id),{method:"PATCH",body:{status:"hidden"}});if(j.ok){await call("/api/reports/"+encodeURIComponent(h.dataset.rep),{method:"PATCH",body:{status:"closed"}});toast("Taken down");go("community")}return}
+  const c=e.target.closest("[data-rclose]");if(c){const j=await call("/api/reports/"+encodeURIComponent(c.dataset.rclose),{method:"PATCH",body:{status:"closed"}});if(j.ok){toast("Closed");go("community")}return}
+  const m=e.target.closest("[data-cmem]");if(m){const act=m.dataset.cmem;const reason=prompt(act==="ban"?"Ban this member? All their posts come down and their email can't sign up again.\n\nReason (private, optional):":"Suspend this member? They can't post until you reactivate them.\n\nReason (private, optional):");if(reason===null)return;const j=await call("/api/accounts/"+encodeURIComponent(m.dataset.cacct)+"/"+act,{method:"POST",body:{reason}});if(j.ok){toast(j.message||"Saved");go("community")}}});
+
+// ================= Money & taxes =================
+VIEWS.money=async()=>{
+  const yr=VIEWS.money.yr||new Date().getFullYear()+"";const [j,inv]=await Promise.all([call("/api/ledger?year="+yr),call("/api/invoices")]);if(!j.ok)return;
+  const open=(inv.items||[]).filter(i=>i.status==="sent"||i.status==="draft");const owed=open.reduce((x,i)=>x+i.amount_cents+i.setup_cents,0);
+  const lateList=open.filter(i=>i.status==="sent"&&i.due_date&&i.due_date<new Date(Date.now()-7*864e5).toISOString().slice(0,10));
+  const tot=j.months.reduce((t,m)=>({inc:t.inc+m.income,fee:t.fee+m.fees,exp:t.exp+m.expenses}),{inc:0,fee:0,exp:0});
+  const thisM=j.months.find(m=>m.month===new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}).slice(0,7))||{income:0};
+  $("#main").innerHTML=`<h2>Money &amp; taxes</h2>
+  <div class="kpis"><div class="kpi"><span class="small muted">Owed to you</span><b>${money(owed)}</b><span class="small">${open.length} invoice(s) not paid</span></div>
+   <div class="kpi"><span class="small" style="color:var(--bad)">Late</span><b style="color:var(--bad)">${lateList.length}</b><span class="small">more than 7 days past due</span></div>
+   <div class="kpi"><span class="small" style="color:var(--ok)">Paid this month</span><b style="color:var(--ok)">${money(thisM.income)}</b></div>
+   <div class="kpi"><span class="small muted">${yr} so far</span><b>${money(tot.inc-tot.fee-tot.exp)}</b><span class="small">in ${money(tot.inc)} · fees ${money(tot.fee)} · out ${money(tot.exp)}</span></div></div>
+  ${lateList.length?`<div class="card" style="margin-top:12px"><h3>Late invoices</h3><ul class="small" style="margin:0">${lateList.map(i=>`<li><b>${esc(i.customer)}</b> · ${esc(i.number)} · ${money(i.amount_cents+i.setup_cents)} · due ${esc(i.due_date)}</li>`).join("")}</ul><span class="small muted">Copy a reminder from the Invoices tab ("Email text"), or use "Disable until paid" in Accounts.</span></div>`:""}
+  <div class="row" style="margin:14px 0 8px"><label>Year<select id="myr" style="width:auto">${[0,1,2].map(k=>{const y=new Date().getFullYear()-k;return `<option ${y+""===yr?"selected":""}>${y}</option>`}).join("")}</select></label><a class="btn" href="/api/ledger/csv?year=${yr}" download>⬇ Download ${yr} for taxes (spreadsheet)</a></div>
+  <details class="card"><summary><b>+ Add money in or out</b> <span class="small muted">(invoice payments are added automatically)</span></summary><form id="lgf" class="form" style="margin-top:10px">
+   <label>Date<input name="day" type="date" required value="${new Date().toISOString().slice(0,10)}"></label><label>In or out<select name="direction"><option value="out">Money out (expense)</option><option value="in">Money in</option></select></label>
+   <label>Amount $<input name="amount" inputmode="decimal" required></label><label>Fee $ (optional)<input name="fee" inputmode="decimal"></label>
+   <label>Category<select name="category">${["Website hosting","Domain","Software","Printing & decals","Prizes & giveaways","Kids / veteran events","Advertising","Supplies","Gift / support for the site","Other"].map(c=>`<option>${c}</option>`).join("")}</select></label>
+   <label>Paid to / from<input name="who"></label><label>Method<input name="method" placeholder="Venmo, card, cash…"></label><label>Receipt or transaction #<input name="ref"></label>
+   <label class="full">Note<input name="note"></label><div class="full"><button class="o">Save</button></div></form></details>
+  <div class="tablewrap" style="margin-top:12px"><table class="stackt"><thead><tr><th>Date</th><th>In/out</th><th>Amount</th><th>Fee</th><th>Category</th><th>Who</th><th>Ref</th><th></th></tr></thead><tbody>
+  ${j.items.map(r=>`<tr data-lg="${r.id}"><td><b>${esc(r.day)}</b></td><td data-l="Type">${r.direction==="in"?'<span class="pill paid">in</span>':'<span class="pill late">out</span>'}</td><td data-l="Amount">${money(r.amount_cents)}</td><td data-l="Fee">${r.fee_cents?money(r.fee_cents):""}</td><td data-l="Category">${esc(r.category||"")}</td><td data-l="Who">${esc(r.who||"")}</td><td data-l="Ref">${esc(r.ref||"")}${r.note?`<br><span class="small muted">${esc(r.note)}</span>`:""}</td><td>${r.invoice_id?"":`<button class="x" data-lgdel>Delete</button>`}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">Nothing recorded for this year yet.</td></tr>'}
+  </tbody></table></div><p class="small muted">This keeps your records organized. This is not tax advice, so have a tax preparer check how to report it.</p>`;
+  $("#myr").onchange=e=>{VIEWS.money.yr=e.target.value;go("money")};
+  $("#lgf").onsubmit=async e=>{e.preventDefault();const r=await call("/api/ledger",{method:"POST",body:Object.fromEntries(new FormData(e.target))});if(r.ok){toast("Saved");go("money")}}};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-lgdel]");if(!b)return;const ok=await ask("Type DELETE to remove this line");if(ok!=="DELETE")return;const j=await call("/api/ledger/"+b.closest("[data-lg]").dataset.lg,{method:"DELETE",body:{}});if(j.ok)go("money")});
+
+// ================= Giveaways =================
+const POOLS={businesses:"All businesses in the system (paid or free)",paying:"Paying accounts only",members:"Community members",nonprofits:"Nonprofits & clubs",creators:"Creators & podcasts",everyone:"Everyone with an account"};
+VIEWS.giveaways=async()=>{
+  const j=await call("/api/giveaways");if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Monthly giveaways</h2><div class="card"><span class="small">The winner is picked at random from the <b>registration numbers</b> of active accounts in the group you choose. Write official rules (with a free, no-purchase way to enter) before you announce one.</span>
+   <form id="gvf" class="form"><label>Month<input name="month" type="month" value="${new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}).slice(0,7)}"></label><label>Who's in the drawing<select name="pool">${Object.entries(POOLS).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label>
+   <label>Prize<select name="prize"><option>Free week in the homepage carousel</option><option>Free Business of the Week</option><option>Free month subscription</option><option>Featured spotlight</option><option>Wisconsin Outdoors decal pack</option><option>Custom prize</option></select></label>
+   <label class="full">Details (optional)<input name="details"></label><div class="full"><button class="o">🎁 Create giveaway</button></div></form></div>
+  <div class="stack" style="margin-top:12px">${j.items.map(g=>`<div class="card" data-gv="${g.id}"><div class="row between"><b>${esc(g.month)} · ${esc(g.prize)}</b><span class="pill ${g.status==="open"?"held":"paid"}">${g.status}</span></div><span class="small muted">${esc(POOLS[g.pool]||g.pool)}${g.details?" · "+esc(g.details):""}</span>
+   ${g.status==="open"?`<div><button class="o" data-gvdraw>🎲 Draw a winner</button></div>`:`<span>Winner: <b>${esc(g.winner_name)}</b> <span class="pill num">${esc(g.winner_number)}</span> <span class="small muted">picked from ${g.entries} entries on ${when(g.drawn_at)}</span></span>`}</div>`).join("")||'<div class="empty card">No giveaways yet.</div>'}</div>`;
+  $("#gvf").onsubmit=async e=>{e.preventDefault();const r=await call("/api/giveaways",{method:"POST",body:Object.fromEntries(new FormData(e.target))});if(r.ok){toast("Giveaway created");go("giveaways")}}};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-gvdraw]");if(!b)return;const ok=await ask("Type DRAW to pick the winner now. It can't be undone.");if(ok!=="DRAW")return;const j=await call(`/api/giveaways/${b.closest("[data-gv]").dataset.gv}/draw`,{method:"POST",body:{}});if(j.ok){toast("Winner: "+j.winner.name+" ("+j.winner.number+")");go("giveaways")}});
+
+// ================= v22: staff panel, activity log, delete, full listing editor =================
+let ME={role:"owner"};
+const OWNER_TABS=["money","founding","settings","staff","activity"];
+function whoText(){return ME.role==="staff"?`Staff panel · signed in as ${ME.name} (${ME.email})`:"Signed in as "+(SUM&&SUM.admin||ME.email||"")}
+function applyRole(){
+  if(ME.role!=="staff")return;
+  document.body.classList.add("staff");
+  const P=ME.perms||{};
+  if(!P.delete)document.body.classList.add("nodel");
+  const drop=OWNER_TABS.concat(P.giveaways?[]:["giveaways"]).concat(P.invoices?[]:["invoices"]).concat(P.moderate?[]:["posts","community"]);
+  for(let i=TABS.length-1;i>=0;i--)if(drop.includes(TABS[i][0]))TABS.splice(i,1);
+  const h=document.querySelector("header h1");if(h)h.textContent="Wisconsin Outdoors staff panel";
+}
+
+// Temporary password: show it once, with a button that opens YOUR email app with a ready-to-send message.
+function pwBox(j){
+  const site="https://wisconsin-outdoors.com/#account";
+  const text=`Hi ${j.name||""},\n\nYour Wisconsin Outdoors account is ready${j.number?" ("+j.number+")":""}.\n\nLog in here: ${site}\nEmail: ${j.email||""}\nTemporary password: ${j.temp}\n\nRight after you log in, the site will ask you to choose your own password. Nobody at Wisconsin Outdoors will ever see it.\n\nQuestions? Just reply to this email.\n\nWisconsin Outdoors`;
+  const subj="Your Wisconsin Outdoors login";
+  const mail=`mailto:${encodeURIComponent(j.email||"")}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(text)}`;
+  setTimeout(()=>{
+    const c=document.getElementById("pwcopy");if(c)c.onclick=()=>navigator.clipboard.writeText(text).then(()=>toast("Copied. Paste it into an email to "+(j.email||"them")),()=>{const p=document.getElementById("pwtext");if(p){const r=document.createRange();r.selectNodeContents(p);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}toast("Select the message and copy it")});
+    const sd=document.getElementById("pwsend");if(sd)sd.onclick=async()=>{sd.disabled=true;const r=await call("/api/email",{method:"POST",body:{to:j.email,subject:subj,text,kind:"login details"}});sd.disabled=false;if(r.ok){toast(r.message);sd.textContent="✓ Sent";sd.disabled=true}}},0);
+  return `<div class="card pwbox"><b>Temporary password for ${esc(j.name||"them")}</b><div class="temp">${esc(j.temp)}</div>
+   ${ME.email_on&&j.email?`<span class="small">Tap <b>Send it from Wisconsin Outdoors</b>. The email comes from the Wisconsin Outdoors address (not your personal email), replies go to the Wisconsin Outdoors inbox, and it's recorded in the Activity log.</span>
+   <div class="row"><button class="o" id="pwsend">📨 Send it from Wisconsin Outdoors</button><button class="q" id="pwcopy">Copy the message</button></div>`
+   :`<span class="small">Email sending from the Wisconsin Outdoors address isn't turned on yet (it needs the free email account set up in Cloudflare). For now: tap <b>Copy the message</b>, then paste it into an email from the Wisconsin Outdoors Gmail to ${esc(j.email||"them")}.</span>
+   <div class="row"><button class="o" id="pwcopy">Copy the message</button>${j.email?`<a class="btn" style="background:#fff;color:var(--pine2)" href="${mail}">Open my email app</a>`:""}</div>`}
+   <span class="small muted">They must pick their own password right after they log in. This password won't be shown again.</span>
+   <details><summary class="small">See the message</summary><pre id="pwtext" style="white-space:pre-wrap">${esc(text)}</pre></details></div>`}
+
+// One delete button for everything: asks you to type DELETE first.
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-del]");if(!b)return;e.preventDefault();e.stopPropagation();
+  const ok=await ask(`Type DELETE to delete ${b.dataset.delname||"this"} for good`);if(ok!=="DELETE")return;
+  const j=await call(b.dataset.del,{method:"DELETE",body:{confirm:"DELETE"}});if(j.ok){toast(j.message||"Deleted");go(tab)}},true);
+
+// Ad calendar: book a business yourself
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-bookgo]");if(!b)return;const row=b.closest("[data-bookslot]");const lid=row.querySelector("[data-booklist]").value;
+  if(!lid){toast("Pick a business first");return}
+  const j=await call("/api/bookings",{method:"POST",body:{product:VIEWS.ads.p||"botw",slot_key:row.dataset.bookslot,listing_id:lid,status:row.querySelector("[data-bookst]").value}});
+  if(j.ok){toast(j.message);go("ads")}});
+
+// ---------- Listings: search + full editor ----------
+const PLAN_LABEL={free:"Free",starter:"Starter",growth:"Growth (micro-site)",oos_starter:"Out-of-state Starter",oos_growth:"Out-of-state Growth (micro-site)"};
+const LOOKS={lodge:["Lodge","Cream page, photo in a white frame, round logo"],lakeshore:["Lakeshore","Light blue page, wide photo fading into a white name card"],blaze:["Blaze","Black page, big capital letters, color stripe on each box"],northwoods:["Northwoods","Dark pine-green top, name over the photo"],clean:["Clean & simple","All white, no big photo, centered"],bigphoto:["Big photo","Photo fills the screen with the name on it"],sunrise:["Sunrise","Orange and pink morning sky, sun behind an arched photo"],trailhead:["Trailhead","Tan trail-map paper, dashed boxes, square buttons"]};
+const COLORS={forest:["Forest green","#1f3a2b"],pine:["Pine green","#2f5d3a"],camo:["Camo green","#5b6b3a"],blaze:["Blaze orange","#e8641b"],navy:["Navy","#1d3557"],lake:["Lake blue","#1f6fa8"],walleye:["Walleye gold","#c99a2e"],cherry:["Cherry red","#b3262e"],bark:["Bark brown","#7a4b2a"],charcoal:["Charcoal","#2b2f2c"],black:["Black","#111111"],gold:["Gold","#b8902a"]};
+VIEWS.listings=async()=>{
+  const V=VIEWS.listings,q=V.q||"",st=V.st||"any";
+  const j=await call(`/api/listings?q=${encodeURIComponent(q)}&status=${st}`);if(!j.ok)return;
+  $("#main").innerHTML=`<h2>Listings</h2><div class="row" style="margin-bottom:12px"><input id="lq" placeholder="Search name, town or county" value="${esc(q)}" style="flex:1;min-width:180px"><select id="lst" style="width:auto">${[["any","All"],["published","Live"],["hidden","Hidden"],["removed","Removed"],["claimed","Claimed"],["founding","Founding partners"]].map(([v,l])=>`<option value="${v}" ${v===st?"selected":""}>${l}</option>`).join("")}</select><button id="lgo">Search</button><button class="o" id="lnew">+ Add a listing</button></div>
+  <p class="small muted" style="margin:0 0 12px">Tap <b>Edit everything</b> to change any detail, photo, video, product or the page look for any business, for example someone who needs help. Fake business? Tap <b>Hide</b> right away, or <b>🗑 Delete</b>. Editing locks a listing so the automatic import never changes your edits.</p>
+  <div id="led"></div>
+  <div class="stack">${j.items.map(l=>`<div class="card" data-ls="${esc(l.id)}"><div class="row between"><span><b>${esc(l.name)}</b> <span class="small muted">${esc(l.category||"")} · ${esc(l.town||"")}${l.county?" · "+esc(l.county)+(/state/i.test(l.county)?"":" Co."):""}</span></span><span class="row"><span class="pill ${l.status}">${l.status}</span>${l.claimed?'<span class="pill confirmed">claimed</span>':'<span class="pill">unclaimed</span>'}${l.founding?'<span class="pill held">founding</span>':""}${l.plan!=="free"?`<span class="pill sent">${esc(PLAN_LABEL[l.plan]||l.plan)}</span>`:""}</span></div>
+   <div class="row"><button data-ledit>✏️ Edit everything</button>${l.status!=="hidden"?`<button class="x" data-lquick="hidden">Hide</button>`:`<button class="q" data-lquick="published">Put back up</button>`}<a class="btn" style="background:#fff;color:var(--pine2)" href="https://wisconsin-outdoors.com/#biz-${esc(l.id)}" target="_blank" rel="noopener">View their page</a><button class="x" data-del="/api/listings/${encodeURIComponent(l.id)}" data-delname="${esc(l.name)}">🗑 Delete</button></div></div>`).join("")||'<div class="empty card">No listings match.</div>'}</div>`;
+  $("#lgo").onclick=()=>{V.q=$("#lq").value;V.st=$("#lst").value;go("listings")};
+  $("#lq").onkeydown=e=>{if(e.key==="Enter")$("#lgo").click()};
+  $("#lnew").onclick=()=>openListingEditor(null);
+  if(V.open){const id=V.open;V.open=null;openListingEditor(id)}};
+document.addEventListener("click",async e=>{
+  const ed=e.target.closest("[data-ledit]");if(ed){openListingEditor(ed.closest("[data-ls]").dataset.ls);return}
+  const s=e.target.closest("[data-lquick]");if(!s)return;const id=s.closest("[data-ls]").dataset.ls;
+  const j=await call("/api/listings/"+encodeURIComponent(id),{method:"PATCH",body:{status:s.dataset.lquick}});if(j.ok){toast("Saved");go("listings")}});
+
+let LED=null;
+async function openListingEditor(id){
+  let l={name:"",category:"Bait & tackle",status:"published",plan:"free",gallery:"[]",videos:"[]",products:"[]"};
+  if(id){const j=await call("/api/listings/"+encodeURIComponent(id));if(!j.ok)return;l=j.listing}
+  const arr=t=>{try{return JSON.parse(t||"[]")}catch{return[]}};
+  LED={id,gallery:arr(l.gallery),logo:l.logo_media_id||null,videos:arr(l.videos),products:arr(l.products),style:(()=>{try{return JSON.parse(l.style||"{}")||{}}catch{return {}}})()};
+  const box=$("#led");
+  const field=(k,t,type)=>`<label>${t}<input data-lf="${k}" ${type?`type="${type}"`:""} value="${esc(l[k]??"")}"></label>`;
+  const chk=(k,t)=>`<label class="row" style="font-weight:600"><input type="checkbox" data-lf="${k}" ${l[k]?"checked":""} style="width:auto"> ${t}</label>`;
+  box.innerHTML=`<div class="card" style="border:2px solid #e8641b;margin-bottom:14px"><div class="row between"><h3 style="margin:0">${id?"Edit: "+esc(l.name):"Add a listing"}</h3><button class="q" data-ledclose>Close</button></div>
+   <div class="form">
+    <label>Business name<input data-lf="name" value="${esc(l.name||"")}" required></label>
+    <label>Category<select data-lf="category">${CATS.map(c=>`<option ${c===l.category?"selected":""}>${c}</option>`).join("")}</select></label>
+    ${field("town","Town")}${field("county","County")}${field("address","Public address")}${field("phone","Public phone")}
+    ${field("website","Website")}${field("facebook","Facebook page link")}${field("reviews_url","Google reviews link")}${field("hours","Hours (example: Mon–Sat 6am–6pm)")}
+    ${field("lat","Map latitude")}${field("lon","Map longitude")}
+    <label>Status<select data-lf="status">${[["published","Live"],["hidden","Hidden"],["removed","Removed"]].map(([v,t])=>`<option value="${v}" ${v===l.status?"selected":""}>${t}</option>`).join("")}</select></label>
+    <label>Map pin<select data-lf="map_pin">${[["exact","Exact address on the map"],["area","General area only (home-based)"],["none","No map pin"]].map(([v,t])=>`<option value="${v}" ${(l.map_pin||"exact")===v?"selected":""}>${t}</option>`).join("")}</select></label>
+    <label>Plan<select data-lf="plan">${Object.entries(PLAN_LABEL).map(([v,t])=>`<option value="${v}" ${v===l.plan?"selected":""}>${t}</option>`).join("")}</select></label>
+    <label class="full">Short tagline (one line under their name)<input data-lf="tagline" maxlength="120" value="${esc(l.tagline||"")}"></label>
+    <label class="full">Description<textarea data-lf="description" rows="4">${esc(l.description||"")}</textarea></label>
+    ${chk("claimed","Claimed (owner verified)")}${chk("veteran","Veteran-owned")}${chk("usa_made","USA-made")}${chk("out_of_state","Out of state")}
+    <label>Owner email (private)<input data-lf="owner_email" value="${esc(l.owner_email||"")}"></label>
+    <label class="full">Private notes (only you see these)<textarea data-lf="private_notes" rows="2">${esc(l.private_notes||"")}</textarea></label>
+
+    <div class="full"><b>Page look</b> <span class="small muted">(Growth micro-sites use the look. Starter pages use the color.)</span>
+     <div class="lookgrid" style="margin-top:6px">${Object.entries(LOOKS).map(([k,[n,d]])=>`<label><span><input type="radio" name="ltpl" value="${k}" ${l.template===k?"checked":""}> ${n}</span><span class="small muted" style="font-weight:400">${d}</span></label>`).join("")}</div></div>
+    <div class="full"><b>Color</b><div class="swatches" style="margin-top:6px">${Object.entries(COLORS).map(([k,[n,c]])=>`<label><input type="radio" name="lthm" value="${k}" ${l.theme===k?"checked":""}><i style="background:${c}"></i>${n}</label>`).join("")}</div></div>
+
+    <div class="full"><b>Logo</b><div class="gal" id="ledlogo"></div><input type="file" accept="image/*" id="ledlogoin"></div>
+    <div class="full"><b>Photos</b> <span class="small muted">(first photo is the main one; tap ✕ to remove)</span><div class="gal" id="ledgal"></div><input type="file" accept="image/*" multiple id="ledgalin"></div>
+    <div class="full"><b>Videos</b> <span class="small muted">(upload a short video up to 30 MB, or paste YouTube / Facebook / TikTok links, one per line)</span><div class="gal" id="ledvid"></div>
+      <input type="file" accept="video/mp4,video/quicktime,video/webm" id="ledvidin"><textarea id="ledvidlinks" rows="2" placeholder="https://youtu.be/...">${esc(LED.videos.filter(v=>!/^m_/.test(v)).join("\n"))}</textarea></div>
+    <div class="full"><b>Page style</b> <span class="small muted">(Growth and Business of the Month pages)</span><div id="ledstyle" class="stack" style="gap:8px;margin-top:6px"></div></div>
+    <div class="full"><b>Products</b> <span class="small muted">(Free and Starter: none · Growth: up to 5 · Business of the Month: up to 10 during their month)</span><div id="ledprod" class="stack" style="gap:6px"></div><div><button class="q" data-ledaddp type="button">+ Add a product</button></div></div>
+
+    <div class="full row"><button class="o" data-ledsave>${id?"Save all changes":"Add this listing"}</button>${id?`<a class="btn" style="background:#fff;color:var(--pine2)" href="https://wisconsin-outdoors.com/#biz-${esc(id)}" target="_blank" rel="noopener">View their page</a>`:""}<button class="q" data-ledclose>Cancel</button></div>
+   </div></div>`;
+  drawLed();box.scrollIntoView({behavior:"smooth"});
+  $("#ledlogoin").onchange=async e=>{const mid=await uploadPhoto(e.target);if(mid){LED.logo=mid;drawLed()}e.target.value=""};
+  $("#ledgalin").onchange=async e=>{for(const f of [...e.target.files]){const mid=await uploadPhoto({files:[f]});if(mid)LED.gallery.push(mid)}e.target.value="";drawLed()};
+  $("#ledvidin").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>30*1024*1024){toast("That video is over 30 MB. Trim it first.");return}toast("Uploading video…");const j=await call("/api/media/video",{method:"POST",raw:true,body:f,type:f.type||"video/mp4"});if(j.ok){LED.videos.push(j.id);drawLed();toast("Video added")}e.target.value=""};
+}
+function drawLed(){
+  if(typeof drawLedStyle==="function")drawLedStyle();
+  $("#ledlogo").innerHTML=LED.logo?`<div class="g"><img src="/media/${LED.logo}" alt="Logo"><button class="x" data-ledrm="logo">✕</button></div>`:'<span class="small muted">No logo yet.</span>';
+  $("#ledgal").innerHTML=LED.gallery.map((m,i)=>`<div class="g"><img src="/media/${m}" alt="Photo ${i+1}"><button class="x" data-ledrm="g${i}">✕</button></div>`).join("")||'<span class="small muted">No photos yet.</span>';
+  $("#ledvid").innerHTML=LED.videos.filter(v=>/^m_/.test(v)).map(m=>`<div class="g"><video src="/media/${m}" muted playsinline></video><button class="x" data-ledrm="v${m}">✕</button></div>`).join("");
+  $("#ledprod").innerHTML=LED.products.map((p,i)=>`<div class="prow" data-pi="${i}"><label>Product<input data-pf="name" value="${esc(p.name||"")}"></label><label>Price<input data-pf="price" value="${esc(p.price||"")}"></label><label>Link<input data-pf="link" value="${esc(p.link||"")}"></label><button class="x" type="button" data-ledrm="p${i}">✕</button></div>`).join("")||'<span class="small muted">No products.</span>';
+}
+function readProducts(){LED.products=[...document.querySelectorAll("#ledprod [data-pi]")].map(r=>({name:r.querySelector('[data-pf="name"]').value,price:r.querySelector('[data-pf="price"]').value,link:r.querySelector('[data-pf="link"]').value}))}
+document.addEventListener("click",async e=>{
+  if(!LED)return;
+  if(e.target.closest("[data-ledclose]")){$("#led").innerHTML="";LED=null;return}
+  if(e.target.closest("[data-ledaddp]")){readProducts();LED.products.push({name:"",price:"",link:""});drawLed();return}
+  const rm=e.target.closest("[data-ledrm]");
+  if(rm){const k=rm.dataset.ledrm;readProducts();if(k==="logo")LED.logo=null;else if(k[0]==="g")LED.gallery.splice(+k.slice(1),1);else if(k[0]==="v")LED.videos=LED.videos.filter(v=>v!==k.slice(1));else if(k[0]==="p")LED.products.splice(+k.slice(1),1);drawLed();return}
+  const sv=e.target.closest("[data-ledsave]");if(!sv)return;
+  readProducts();const body={};
+  document.querySelectorAll("#led [data-lf]").forEach(i=>body[i.dataset.lf]=i.type==="checkbox"?i.checked:i.value);
+  if(!body.name.trim()){toast("Business name is required");return}
+  const t=document.querySelector('#led input[name="ltpl"]:checked'),c=document.querySelector('#led input[name="lthm"]:checked');
+  body.template=t?t.value:"";body.theme=c?c.value:"";
+  body.gallery=LED.gallery;body.logo_media_id=LED.logo||"";
+  body.videos=LED.videos.filter(v=>/^m_/.test(v)).concat($("#ledvidlinks").value.split("\n").map(x=>x.trim()).filter(Boolean));
+  body.products=LED.products.filter(p=>p.name.trim());
+  if(typeof readLedStyle==="function")body.style=readLedStyle();
+  sv.disabled=true;
+  const j=LED.id?await call("/api/listings/"+encodeURIComponent(LED.id),{method:"PATCH",body}):await call("/api/listings",{method:"POST",body});
+  sv.disabled=false;if(!j.ok)return;
+  toast(LED.id?"Saved":"Listing added");VIEWS.listings.open=LED.id||j.id;VIEWS.listings.q=LED.id?VIEWS.listings.q:body.name;go("listings")});
+
+// ---------- Staff (owner only) ----------
+VIEWS.staff=async()=>{
+  const j=await call("/api/staff");if(!j.ok)return;const P=j.permNames;
+  const boxes=(p={})=>Object.entries(P).map(([k,t])=>`<label class="row" style="font-weight:600"><input type="checkbox" data-perm="${k}" ${p[k]?"checked":""} style="width:auto"> ${esc(t)}</label>`).join("");
+  $("#main").innerHTML=`<h2>Staff</h2>
+  <div class="card"><b>How staff logins work</b><span class="small">Each helper signs in to this same admin address with <b>their own email</b>. Cloudflare emails them a one-time code, so there are no passwords to share and nobody uses your Gmail. They see a smaller <b>staff panel</b> with only what you allow below. They never see Money, Settings, Founding 50, prices, comped status or your private notes. <b>Everything they do is recorded under their name</b> in the Activity log.</span>
+   <span class="small"><b>Two steps to add someone:</b> 1) Add them here. 2) Add their email to the Cloudflare Access sign-in list for the admin (the exact taps are in the Staff setup guide in Drive).</span></div>
+  <form id="stf" class="card form" style="margin-top:12px"><b class="full">Add a staff helper</b><label>Their name<input name="name" required placeholder="Staff helper's name"></label><label>Their email<input name="email" type="email" required></label>
+   <div class="full"><b class="small">What they can do</b>${boxes({listings:true,accounts:true,moderate:true})}</div><div class="full"><button class="o">Add staff helper</button></div></form>
+  <div class="stack" style="margin-top:12px">${j.items.map(s=>`<div class="card" data-staff="${esc(s.email)}"><div class="row between"><span><b>${esc(s.name)}</b> <span class="small muted">${esc(s.email)}</span></span><span class="pill ${s.active?"confirmed":"hidden"}">${s.active?"active":"turned off"}</span></div>
+    <span class="small muted">Last signed in: ${s.last_seen?when(s.last_seen):"never"} · ${s.actions_30d} action(s) in the last 30 days</span>
+    <div>${boxes(s.perms)}</div>
+    <div class="row"><button data-stsave>Save what they can do</button><button class="q" data-stlog>See everything they did</button>${s.active?`<button class="x" data-stoff>Turn off their login</button>`:`<button class="g" data-ston>Turn back on</button>`}</div></div>`).join("")||'<div class="empty card">No staff yet. Only you can open the admin.</div>'}</div>`;
+  $("#stf").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.perms={};e.target.querySelectorAll("[data-perm]").forEach(i=>f.perms[i.dataset.perm]=i.checked);const r=await call("/api/staff",{method:"POST",body:f});if(r.ok){toast(r.message);go("staff")}}};
+document.addEventListener("click",async e=>{
+  const c=e.target.closest("[data-staff]");if(!c)return;const em=encodeURIComponent(c.dataset.staff);
+  const perms={};c.querySelectorAll("[data-perm]").forEach(i=>perms[i.dataset.perm]=i.checked);
+  if(e.target.closest("[data-stlog]")){VIEWS.activity.who=c.dataset.staff;go("activity");return}
+  let body=null;
+  if(e.target.closest("[data-stsave]"))body={perms,active:true};
+  if(e.target.closest("[data-stoff]")){const ok=await ask("Type OFF to turn off this person's staff login");if(ok!=="OFF")return;body={perms,active:false}}
+  if(e.target.closest("[data-ston]"))body={perms,active:true};
+  if(!body)return;const j=await call("/api/staff/"+em,{method:"PATCH",body});if(j.ok){toast(j.message||"Saved");go("staff")}});
+
+// ---------- Activity log (owner only) ----------
+VIEWS.activity=async()=>{
+  const V=VIEWS.activity,month=V.month||new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}).slice(0,7),who=V.who||"";
+  const j=await call(`/api/activity?month=${month}&who=${encodeURIComponent(who)}`);if(!j.ok)return;
+  const name=w=>{const m=/\(staff: (.*)\)$/.exec(w||"");return m?m[1]+" (staff)":"You ("+String(w||"").split(" ")[0]+")"};
+  $("#main").innerHTML=`<h2>Activity log</h2><p class="small muted" style="margin:0 0 12px">Every change made in the admin or staff panel, by whom and when. Nobody can edit or erase this list.</p>
+  <div class="row" style="margin-bottom:12px"><label>Month<input type="month" id="acm" value="${esc(month)}"></label><label>Person<select id="acw"><option value="">Everyone</option>${j.people.map(p=>`<option value="${esc(p.who.split(" ")[0])}" ${who&&p.who.startsWith(who)?"selected":""}>${esc(name(p.who))} · ${p.n}</option>`).join("")}</select></label></div>
+  <div class="grid" style="margin-bottom:12px">${j.people.map(p=>`<div class="card"><b>${esc(name(p.who))}</b><span style="font-size:26px;font-weight:700">${p.n}</span><span class="small muted">actions in ${esc(month)}</span></div>`).join("")||'<div class="card empty">Nothing recorded this month.</div>'}</div>
+  <div class="tablewrap"><table class="actlog"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Which</th><th>Details</th></tr></thead><tbody>
+  ${j.items.map(a=>`<tr><td>${when(a.created_at)}</td><td>${esc(name(a.who))}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.target||"")}</td><td class="small">${esc(a.detail||"")}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">Nothing for this month.</td></tr>'}</tbody></table></div>`;
+  $("#acm").onchange=e=>{V.month=e.target.value;go("activity")};$("#acw").onchange=e=>{V.who=e.target.value;go("activity")}};
+// ================= v23 (Nov 22, 2026): modern panel, invoice picker, accounts directory, roles, alerts =================
+// ---------- page style choices in the listing editor ----------
+const STYLE_OPTS={font:{modern:"Modern",outdoor:"Outdoor",rugged:"Rugged",classic:"Classic",clean:"Clean"},bstyle:{solid:"Solid",outline:"Outline",soft:"Soft",ghost:"Ghost"},corner:{moderate:"Moderate corners",square:"Square corners",rounded:"Round corners"},
+  bg:{solid:"Plain color",photo:"Their photo",topo:"Topo map",lake:"Lake gradient",paper:"Wood & paper",dark:"Dark blaze"},card:{soft:"Soft shadow",outline:"Outline",flat:"Flat"},space:{roomy:"Roomy",compact:"Compact"},photos:{slide:"Photos slide sideways",grid:"Photos in a grid"}};
+function drawLedStyle(){const box=document.getElementById("ledstyle");if(!box||!LED)return;const st=LED.style||{};
+  box.innerHTML=Object.entries(STYLE_OPTS).map(([k,o])=>`<label>${{font:"Font",bstyle:"Button style",corner:"Corners",bg:"Background",card:"Boxes",space:"Spacing",photos:"Photos"}[k]}<select data-lst="${k}"><option value="">Look's default</option>${Object.entries(o).map(([v,t])=>`<option value="${v}" ${st[k]===v?"selected":""}>${t}</option>`).join("")}</select></label>`).join("")+
+   `<label>Background photo (when "Their photo")<select data-lst="bgPhoto"><option value="">First photo</option>${LED.gallery.map((m,i)=>`<option value="${m}" ${st.bgPhoto===m?"selected":""}>Photo ${i+1}</option>`).join("")}</select></label>
+   <label>Photo position (0 = top, 100 = bottom)<input type="number" min="0" max="100" step="5" data-lst="focus" value="${esc(st.focus||50)}"></label>`;
+  box.className="form"}
+function readLedStyle(){const o={};document.querySelectorAll("#ledstyle [data-lst]").forEach(i=>{if(i.value!=="")o[i.dataset.lst]=i.dataset.lst==="focus"?Number(i.value):i.value});LED.style=o;return Object.keys(o).length?o:null}
+document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#ledstyle"))readLedStyle()});
+
+// ---------- grouped menu (no hidden tabs) ----------
+const GROUPS=[["Daily",["today","inbox","posts","community"]],["People",["accounts","staff","activity"]],["Money",["invoices","money","founding"]],["Site",["listings","ads","giveaways","sponsors","events","wall","imports","settings"]]];
+const _navRender=navRender;
+navRender=function(){_navRender();const nav=$("#tabs");const btns={};nav.querySelectorAll("button[data-tab]").forEach(b=>btns[b.dataset.tab]=b.outerHTML);
+  nav.innerHTML=GROUPS.map(([g,ks])=>{const h=ks.filter(k=>btns[k]).map(k=>btns[k]).join("");return h?`<div class="ng"><span>${g}</span><div>${h}</div></div>`:""}).join("")};
+
+// ---------- invoices: pick the customer and what it's for; the price fills in ----------
+const _invView=VIEWS.invoices;
+VIEWS.invoices=async()=>{await _invView();const form=$("#invf");if(!form)return;
+  const [aj,sj]=await Promise.all([call("/api/accounts?type=all&status=any",{quiet:true}),ME.role==="staff"?Promise.resolve({ok:false}):call("/api/settings",{quiet:true})]);
+  const accts=(aj.items||[]).filter(a=>a.type!=="member").sort((a,b)=>a.name.localeCompare(b.name)),plans=aj.plans||{},S2=(sj.ok&&sj.settings)||{};
+  const num=(t,d)=>{const m=/(\d+(?:\.\d+)?)/.exec(String(t||""));return m?Number(m[1]):d};
+  const ITEMS=[["plan","Monthly plan (their plan, at their price)"],["botw","Business of the Week",num(S2.botw_price,25),7],["botm","Business of the Month",num(S2.botm_price,75),"m"],["carousel","Homepage carousel spot (1 month)",num(S2.price_carousel,15),"m"],
+    ["sponsor","Sponsor (1 month)",num(S2.price_sponsor,25),"m"],["fbpost","Business Facebook post",num(S2.price_fbpost,25),0],["setup","Setup help",num(S2.price_setup,49),0],["design","Extra design (30 minutes)",num(S2.price_design,25),0]];
+  const today=new Date().toISOString().slice(0,10),add=(d,n,m)=>{const x=new Date(d+"T12:00:00Z");if(m)x.setUTCMonth(x.getUTCMonth()+1);else x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+  const grace=Number(S2.grace_days||15);
+  form.innerHTML=`<label class="full">Customer<select id="ivacct" required><option value="">Pick a business, creator or club…</option>${accts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.number)}${a.email?"":" (no email)"}</option>`).join("")}</select></label>
+   <label class="full">What it's for<select id="ivitem">${ITEMS.map(i=>`<option value="${i[0]}">${esc(i[1])}</option>`).join("")}</select></label>
+   <div class="full card" id="ivsum" style="background:#fbfaf6"><span class="muted small">Pick a customer to see the invoice.</span></div>
+   <details class="full"><summary class="small">Change the amount or dates (only if you need to)</summary><div class="form" style="margin-top:8px"><label>Amount ($)<input id="ivamt" inputmode="decimal"></label><label>Starts<input id="ivs" type="date"></label><label>Ends<input id="ivend" type="date"></label><label>Pay by<input id="ivdue" type="date"></label></div></details>
+   <label class="full">Private notes (optional)<textarea id="ivnotes" rows="2"></textarea></label><div class="full"><button class="o" id="ivgo" type="button" disabled>Create invoice</button></div>`;
+  const fill=()=>{const a=accts.find(x=>x.id===$("#ivacct").value),it=ITEMS.find(i=>i[0]===$("#ivitem").value);if(!a){$("#ivgo").disabled=true;return}
+    let amt=it[2],name=it[1],per=it[3];
+    if(it[0]==="plan"){const pl=plans[a.plan]||{};amt=(a.price_cents!=null&&a.price_cents>0?a.price_cents:(pl.founder&&a.founding?pl.founder:pl.cents||0))/100;name=(pl.name||a.plan)+(a.founding?" (founder price)":"");per="m"}
+    $("#ivamt").value=amt;$("#ivs").value=today;$("#ivend").value=per==="m"?add(today,0,1):per?add(today,per):"";$("#ivdue").value=add(today,grace);
+    $("#ivsum").innerHTML=`<dl><dt>Customer</dt><dd><b>${esc(a.name)}</b> · ${esc(a.number)}${a.email?" · "+esc(a.email):""}</dd><dt>For</dt><dd>${esc(name)}</dd><dt>Amount</dt><dd><b>$${Number(amt).toFixed(2)}</b></dd><dt>Pay by</dt><dd>${esc($("#ivdue").value)} (${grace} days)</dd></dl>${amt?"":'<span class="small" style="color:var(--bad)">This plan is free. Pick something else or change the amount.</span>'}`;
+    $("#ivgo").disabled=!(Number($("#ivamt").value)>0);$("#ivgo").dataset.item=name};
+  $("#ivacct").onchange=fill;$("#ivitem").onchange=fill;["#ivamt","#ivs","#ivend","#ivdue"].forEach(s=>$(s).oninput=()=>{$("#ivgo").disabled=!(Number($("#ivamt").value)>0)});
+  $("#ivgo").onclick=async()=>{const a=accts.find(x=>x.id===$("#ivacct").value);if(!a)return;const b={account_id:a.id,customer:a.name,email:a.email||"",listing_id:a.listing_id||"",item:$("#ivgo").dataset.item,amount:$("#ivamt").value,period_start:$("#ivs").value,period_end:$("#ivend").value,due_date:$("#ivdue").value,recurring:$("#ivitem").value==="plan",notes:$("#ivnotes").value};
+    $("#ivgo").disabled=true;const r=await call("/api/invoices",{method:"POST",body:b});if(r.ok){toast("Invoice "+r.number+" created");go("invoices")}else $("#ivgo").disabled=false};
+  form.onsubmit=e=>e.preventDefault()};
+
+// ---------- Accounts: a full directory of everyone who signed up ----------
+const _acctView=VIEWS.accounts;
+VIEWS.accounts=async()=>{const V=VIEWS.accounts;
+  if(V.mode!=="dir"){await _acctView();const h=$("#main h2");if(h)h.insertAdjacentHTML("afterend",`<div class="row" style="margin-bottom:12px"><button class="q" data-amode="dir">📇 See everyone as a directory</button></div>`);return}
+  const j=await call(`/api/accounts?type=all&status=any&q=${encodeURIComponent(V.dq||"")}`);if(!j.ok)return;
+  const T={business:"Business",outofstate:"Out-of-state",nonprofit:"Nonprofit / club",member:"Member",creator:"Creator",podcast:"Podcast"};
+  const sort=V.sort||"name",items=j.items.slice().sort((a,b)=>sort==="joined"?String(b.created_at).localeCompare(a.created_at):sort==="type"?String(a.type).localeCompare(b.type)||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
+  const counts={};items.forEach(a=>counts[a.type]=(counts[a.type]||0)+1);
+  $("#main").innerHTML=`<h2>Accounts directory</h2><div class="row" style="margin-bottom:12px"><button class="q" data-amode="cards">← Back to account cards</button><button class="q" id="adcsv">⬇ Download as a spreadsheet (CSV)</button></div>
+   <div class="kpis" style="margin-bottom:12px">${Object.entries(T).map(([k,l])=>`<div class="kpi"><span class="small muted">${l}</span><b>${counts[k]||0}</b></div>`).join("")}</div>
+   <div class="row" style="margin-bottom:12px"><input id="adq" placeholder="Search name, email, number or town" value="${esc(V.dq||"")}" style="flex:1;min-width:200px"><select id="adsort" style="width:auto"><option value="name" ${sort==="name"?"selected":""}>Sort: name</option><option value="type" ${sort==="type"?"selected":""}>Sort: type</option><option value="joined" ${sort==="joined"?"selected":""}>Sort: newest</option></select><button id="adgo">Search</button></div>
+   <div class="tablewrap"><table class="stackt"><thead><tr><th>Name</th><th>Number</th><th>Type</th><th>Plan</th><th>Email</th><th>Town / county</th><th>Joined</th><th>Status</th></tr></thead><tbody>
+   ${items.map(a=>`<tr><td><b>${esc(a.name)}</b>${a.founding_no?` <span class="pill founder">#${a.founding_no}</span>`:""}</td><td data-l="Number">${esc(a.number)}</td><td data-l="Type">${esc(T[a.type]||a.type)}</td><td data-l="Plan">${esc((j.plans[a.plan]||{}).name||a.plan)}</td><td data-l="Email">${esc(a.email||"")}</td><td data-l="Where">${esc([a.town,a.county].filter(Boolean).join(", "))}</td><td data-l="Joined">${day(a.created_at)}</td><td><span class="pill ${esc(a.status)}">${esc(a.status)}</span></td></tr>`).join("")||'<tr><td colspan="8" class="empty">Nobody yet.</td></tr>'}</tbody></table></div>`;
+  $("#adgo").onclick=()=>{V.dq=$("#adq").value;V.sort=$("#adsort").value;go("accounts")};$("#adsort").onchange=()=>$("#adgo").click();$("#adq").onkeydown=e=>{if(e.key==="Enter")$("#adgo").click()};
+  $("#adcsv").onclick=()=>downloadCSV("wisconsin-outdoors-accounts.csv",[["Name","Number","Type","Plan","Email","Town","County","Joined","Status"]].concat(items.map(a=>[a.name,a.number,T[a.type]||a.type,(j.plans[a.plan]||{}).name||a.plan,a.email||"",a.town||"",a.county||"",String(a.created_at||"").slice(0,10),a.status])))};
+document.addEventListener("click",e=>{const m=e.target.closest("[data-amode]");if(!m)return;VIEWS.accounts.mode=m.dataset.amode;go("accounts")});
+function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+// ---------- Giveaways: staff can start and draw them; only the owner deletes ----------
+const _gvView=VIEWS.giveaways;
+VIEWS.giveaways=async()=>{await _gvView();document.querySelectorAll("[data-gv]").forEach(c=>{if(ME.role!=="staff")c.insertAdjacentHTML("beforeend",`<div class="row ownonly"><button class="x" data-del="/api/giveaways/${c.dataset.gv}" data-delname="this giveaway">🗑 Delete</button></div>`)});
+  if(ME.role==="staff")$("#main h2").insertAdjacentHTML("afterend",'<p class="small muted" style="margin:0 0 10px">You can start giveaways and draw winners. If one was started by mistake, ask Melissa to delete it.</p>')};
+
+// ---------- Staff: ready-made roles (the boxes can still be changed one by one) ----------
+const ROLES={moderator:["Moderator",["moderate"]],events:["Events manager",["events"]],directory:["Directory manager",["listings","wall","sponsors"]],content:["Content editor",["listings","wall","sponsors","events","giveaways"]],support:["Support",["accounts"]],readonly:["Read-only reviewer",[]]};
+const _staffView=VIEWS.staff;
+VIEWS.staff=async()=>{await _staffView();const f=$("#stf");if(!f)return;
+  const bar=`<div class="full"><b class="small">Start from a role</b><div class="row">${Object.entries(ROLES).map(([k,[l]])=>`<button type="button" class="q" data-role="${k}">${l}</button>`).join("")}</div><span class="small muted">A role just ticks the boxes below. Staff can never see Money, Settings, prices, comped status, your notes, Cloudflare, GitHub or your email. Every change they make is in the Activity log.</span></div>`;
+  const pd=f.querySelector("[data-perm]");(pd?pd.closest(".full"):f.lastElementChild).insertAdjacentHTML("beforebegin",bar)};
+document.addEventListener("click",e=>{const r=e.target.closest("[data-role]");if(!r)return;const f=r.closest("form,.card");const on=ROLES[r.dataset.role][1];f.querySelectorAll("[data-perm]").forEach(i=>i.checked=on.includes(i.dataset.perm));toast(ROLES[r.dataset.role][0]+" boxes ticked. Tap Add or Save to keep it.")});
+
+// ---------- Activity log: filter by kind of action, download ----------
+const _actView=VIEWS.activity;
+VIEWS.activity=async()=>{await _actView();const tb=document.querySelector(".actlog tbody");if(!tb)return;const rows=[...tb.querySelectorAll("tr")];
+  const kinds=[...new Set(rows.map(r=>(r.children[2]&&r.children[2].textContent||"").split(" ")[0]).filter(Boolean))].sort();
+  document.querySelector(".actlog").closest(".tablewrap").insertAdjacentHTML("beforebegin",`<div class="row" style="margin-bottom:10px"><label>Kind of action<select id="acak"><option value="">All</option>${kinds.map(k=>`<option>${esc(k)}</option>`).join("")}</select></label><label>Search<input id="acaq" placeholder="business, person, detail…"></label><button class="q" id="accsv" style="align-self:end">⬇ Download (CSV)</button></div>`);
+  const flt=()=>{const k=$("#acak").value,q=$("#acaq").value.toLowerCase();rows.forEach(r=>{const t=r.textContent.toLowerCase();r.hidden=!((!k||(r.children[2]&&r.children[2].textContent.startsWith(k)))&&(!q||t.includes(q)))})};
+  $("#acak").onchange=flt;$("#acaq").oninput=flt;
+  $("#accsv").onclick=()=>downloadCSV("wisconsin-outdoors-activity.csv",[["When","Who","What","Which","Details"]].concat(rows.filter(r=>!r.hidden&&r.children.length>4).map(r=>[...r.children].map(td=>td.textContent))))};
+
+// ---------- Settings: email alerts for you ----------
+const ALERTS=[["notify_listing","New business or listing waiting for review"],["notify_report","Someone reported a post, comment or listing"],["notify_event","Event waiting for approval"],["notify_claim","Someone claimed a listing"],["notify_import","Business import (county check) keeps failing"]];
+const _setView=VIEWS.settings;
+VIEWS.settings=async()=>{await _setView();if(ME.role==="staff")return;const j=await call("/api/settings",{quiet:true});const s=(j.ok&&j.settings)||{};
+  $("#main").insertAdjacentHTML("beforeend",`<form id="ntf" class="card form" style="margin-top:14px"><h3 class="full" style="margin:0">Email alerts for you</h3>
+   <span class="full small muted">Alerts are sent from the Wisconsin Outdoors address once the free email account (Resend) is set up. Everything also shows in your Inbox and Today page, so nothing is lost if an email doesn't arrive. Staff never get these.</span>
+   <label class="full">Send alerts to<input name="notify_email" type="email" value="${esc(s.notify_email||"wisconsinoutdoors88@gmail.com")}"></label>
+   ${ALERTS.map(([k,l])=>`<label>${l}<select name="${k}"><option value="now" ${s[k]!=="off"?"selected":""}>Email me right away</option><option value="off" ${s[k]==="off"?"selected":""}>Don't email (Inbox only)</option></select></label>`).join("")}
+   <div class="full row"><button class="o">Save alert settings</button><button class="q" type="button" id="nttest">Send me a test alert</button></div></form>`);
+  $("#ntf").onsubmit=async e=>{e.preventDefault();const r=await call("/api/settings",{method:"POST",body:Object.fromEntries(new FormData(e.target))});if(r.ok)toast("Alert settings saved")};
+  $("#nttest").onclick=async()=>{const r=await call("/api/notify/test",{method:"POST",body:{}});if(r.ok)toast(r.message)}};
+
+// ---------- Business import: health at a glance ----------
+const _impView=VIEWS.imports;
+VIEWS.imports=async()=>{await _impView();const rows=[...document.querySelectorAll("#main table tbody tr")];if(!rows.length)return;
+  const runs=rows.map(r=>({when:r.children[0]&&r.children[0].textContent,err:(r.children[4]&&r.children[4].textContent||"").trim()}));
+  const lastOk=runs.find(r=>!r.err),fails=runs.findIndex(r=>!r.err);const streak=fails<0?runs.length:fails;
+  $("#main h2").insertAdjacentHTML("afterend",`<div class="kpis" style="margin-bottom:12px"><div class="kpi"><span class="small muted">Last check</span><b style="font-size:16px">${esc(runs[0].when||"never")}</b></div><div class="kpi"><span class="small muted">Last check that worked</span><b style="font-size:16px">${esc(lastOk?lastOk.when:"none yet")}</b></div><div class="kpi" style="${streak>=3?"border-color:var(--bad)":""}"><span class="small muted">Failures in a row</span><b style="${streak>=3?"color:var(--bad)":""}">${streak}</b></div></div>${streak>=3?'<div class="card" style="border-color:var(--bad)"><b>The county check keeps failing.</b><span class="small">The free map servers are refusing or timing out. Nothing is broken on your site; new businesses just aren\'t being added. You\'ll get an email alert about this if alerts are on.</span></div>':""}`)};
+// ================= v24 (Nov 29, 2026): full page editor, drafts and preview, before/after history, staff alerts, Google Analytics =================
+// ---------- the page style choices match the website (the two rejected backgrounds are gone; 3 new font pairings) ----------
+STYLE_OPTS.font={modern:"Modern",outdoor:"Outdoor",rugged:"Rugged",classic:"Classic",clean:"Clean",northwoods:"Northwoods (slab + clean)",lakeshore:"Lakeshore (bold + soft)",heritage:"Wisconsin Heritage (serif + clean)",editorial:"Editorial (elegant serif)",supper:"Supper club (fine serif)"};
+STYLE_OPTS.bg={solid:"Brand color",light:"Clean light",sand:"Warm neutral",lake:"Lake blue",slate:"Slate",forest:"Deep forest",dark:"Clean dark",barnwood:"Gray barnwood (real wood)",rustic:"Rustic barn boards (real wood)",pine:"Knotty pine (real wood)",darkwood:"Dark stained wood (real wood)",reclaimed:"Reclaimed boards (real wood)",photo:"Their own photo"};
+LOOKS.lodge=["Lodge","Full photo header with the name on it, barnwood page, classic serif titles"];LOOKS.lakeshore=["Lakeshore","Bright and airy, rounded photo, white name card"];LOOKS.blaze=["Blaze","Dark and bold, big capital letters over the photo"];LOOKS.northwoods=["Northwoods","Deep forest green, centered name over the photo"];LOOKS.clean=["Clean & simple","White, lots of space, side headings"];LOOKS.bigphoto=["Big photo","Photo fills the screen with the name and buttons on it"];LOOKS.sunrise=["Golden Hour","Photo-led with a warm glow and elegant titles"];LOOKS.trailhead=["Field Guide","Magazine layout, numbered sections"];LOOKS.supperclub=["Supper Club","Dark and elegant, menu-style lists (restaurants, bars)"];LOOKS.mainstreet=["Main Street","Shop-first: name bar, banner photo, products up front"];
+const SECT24=[["about","About"],["photos","Photos"],["services","What we offer"],["video","Video"],["products","Products"],["reviews","Google reviews"],["faq","Questions"],["visit","Visit / contact"]];
+const arr24=t=>{try{const v=JSON.parse(t||"[]");return Array.isArray(v)?v:[]}catch{return[]}};
+let LED24=null;
+
+// ---------- listing editor: everything on the page, plus draft / preview / publish ----------
+const _openLE24=openListingEditor;
+openListingEditor=async function(id){
+  await _openLE24(id);if(!LED)return;
+  let j={ok:false};if(id)j=await call("/api/listings/"+encodeURIComponent(id),{quiet:true});
+  const l=j.ok?j.listing:{},owner=ME.role!=="staff",P=(ME.perms||{});
+  let draft=null;try{draft=JSON.parse(l.draft||"null")}catch{}
+  let comp=null;try{comp=JSON.parse(l.comp||"null")}catch{}
+  LED24={id,fit:j.fit||null,history:j.history||[],draft,order:arr24(l.section_order).length?arr24(l.section_order):SECT24.map(s=>s[0]),acct:j.account||null};
+  const f=j.fit,lim=f&&f.limits,u=f&&f.used;
+  const cnt=(n,of)=>`<span class="pill ${n>of?"late":"confirmed"}">${n} of ${of}</span>`;
+  const fitBox=f?`<div class="full card" style="background:#f6f8f5"><b>What their plan shows</b> <span class="small muted">(${esc((j.plans&&j.plans[l.plan]&&j.plans[l.plan].name)||l.plan)}${j.account?" · account "+esc(j.account.number):" · no owner account yet"})</span>
+     <div class="row small">Logo ${cnt(u.logo,1)} Photos ${cnt(u.photos,u.room)} Video ${cnt(u.videos,lim.videos)} Links ${cnt(u.links,lim.links)} Products ${cnt(u.products,lim.products)} Page: <b>${{none:"directory card + map pin only",panel:"details panel in the directory",profile:"simple creator profile",site:"own one-page website"}[lim.page]||lim.page}</b></div>
+     ${f.hidden?`<span class="small" style="color:#8a2a0a">${esc(f.hidden)}</span>`:`<span class="small muted">Everything saved fits the plan.</span>`}</div>`:"";
+  const svc=arr24(l.services),faq=arr24(l.faq);
+  const html=`<div class="full" id="led24">${fitBox}
+    <label class="full">More links, one per line <span class="small muted">(website and Facebook above count too)</span><textarea data-l24="links" rows="3">${esc(arr24(l.links).join("\n"))}</textarea></label>
+    <details class="full card"><summary><b>What they offer</b> <span class="small muted">(own-page plans; up to 8)</span></summary><div class="stack" style="gap:8px;margin-top:8px">${[0,1,2,3,4,5].map(i=>`<div class="prow"><label>Title<input data-l24svc="title" data-i="${i}" value="${esc((svc[i]||{}).title||"")}"></label><label style="flex:2">Short description<input data-l24svc="text" data-i="${i}" value="${esc((svc[i]||{}).text||"")}"></label></div>`).join("")}</div></details>
+    <details class="full card"><summary><b>Questions people ask</b> <span class="small muted">(up to 10)</span></summary><div class="stack" style="gap:8px;margin-top:8px">${[0,1,2,3,4].map(i=>`<div class="prow"><label style="flex:1">Question<input data-l24faq="q" data-i="${i}" value="${esc((faq[i]||{}).q||"")}"></label><label style="flex:2">Answer<input data-l24faq="a" data-i="${i}" value="${esc((faq[i]||{}).a||"")}"></label></div>`).join("")}</div></details>
+    <details class="full card"><summary><b>Order of the sections on their page</b></summary><ol id="l24ord" class="stack" style="gap:4px;margin-top:8px;padding-left:20px"></ol></details>
+    <details class="full card"><summary><b>Google and sharing</b> <span class="small muted">(search title, description, page address)</span></summary><div class="form" style="margin-top:8px">
+      <label class="full">Search title <span class="small muted">(up to 70 letters; blank = automatic)</span><input data-l24="seo_title" maxlength="70" value="${esc(l.seo_title||"")}"></label>
+      <label class="full">Search description <span class="small muted">(up to 170 letters; blank = their description)</span><input data-l24="seo_desc" maxlength="170" value="${esc(l.seo_desc||"")}"></label>
+      <label class="full">Page address <span class="small muted">wisconsin-outdoors.com/business/…</span><input data-l24="slug" value="${esc(l.slug||"")}"></label></div></details>
+    ${owner?`<details class="full card" ${comp?"open":""}><summary><b>Complimentary page</b> <span class="small muted">(private: never shown publicly or to staff)</span></summary><div class="form" style="margin-top:8px">
+      <label class="row full" style="font-weight:600"><input type="checkbox" data-l24comp="on" ${comp?"checked":""} style="width:auto"> This is a complimentary page you granted</label>
+      <label>Granted by<input data-l24comp="by" value="${esc((comp&&comp.by)||"Melissa")}"></label><label>Start date<input type="date" data-l24comp="start" value="${esc((comp&&comp.start)||"")}"></label>
+      <label>Review or end date (optional)<input type="date" data-l24comp="review" value="${esc((comp&&comp.review)||"")}"></label><label>What it includes<input data-l24comp="includes" value="${esc((comp&&comp.includes)||"Growth page")}"></label>
+      <label class="full">Private notes<textarea data-l24comp="notes" rows="2">${esc((comp&&comp.notes)||"")}</textarea></label></div></details>`:""}
+    <div class="full card" style="border:1px dashed #c9d2c8"><b>About this change</b><label>Why (optional)<input id="l24why" placeholder="Example: owner asked for new photos"></label>
+      <label class="row" style="font-weight:600"><input type="checkbox" id="l24ok" style="width:auto"> The business owner (client) approved this change</label>
+      <span class="small muted">Saved with the change in the Activity log, with the date, time, who did it and the before and after.</span></div>
+    ${id?`<div class="full row"><button type="button" class="q" data-l24draft>Save as draft</button><button type="button" class="q" data-l24prev>Preview (private link)</button>${draft?`<button type="button" class="g" data-l24pub>Publish the draft from ${esc(when(draft.at))}</button>`:""}<span class="small muted">${owner||P.publish?"":"Your staff login saves drafts. Melissa (or someone who can publish) publishes them."}</span></div>`:""}
+    ${LED24.history.length?`<details class="full card"><summary><b>Change history for this listing</b> <span class="small muted">(${LED24.history.length})</span></summary><div class="stack" style="margin-top:8px">${LED24.history.map(h=>hist24(h,owner)).join("")}</div></details>`:""}
+  </div>`;
+  const row=document.querySelector("#led [data-ledsave]");if(row)row.closest(".full").insertAdjacentHTML("beforebegin",html);
+  drawOrd24()};
+function hist24(h,owner){let c={};try{c=JSON.parse(h.changes||"{}")}catch{}
+  const keys=Object.keys(c).filter(k=>k!=="draft");
+  return `<div class="card" style="padding:10px"><div class="row between"><span><b>${esc(h.action)}</b> <span class="small muted">${esc(when(h.created_at))} · ${esc(h.who)}${h.panel?" · "+esc(h.panel):""}</span></span>${owner&&keys.length?`<button type="button" class="q" data-l24restore="${h.id}">Undo this change</button>`:""}</div>
+    ${h.reason?`<span class="small">Why: ${esc(h.reason)}</span>`:""}${h.client_ok?`<span class="pill confirmed">client approved</span>`:""}
+    ${keys.length?`<div class="tablewrap"><table class="small"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>${keys.map(k=>`<tr><td>${esc(k)}</td><td>${esc(short24(c[k][0]))}</td><td>${esc(short24(c[k][1]))}</td></tr>`).join("")}</tbody></table></div>`:`<span class="small muted">${esc(h.detail||"")}</span>`}</div>`}
+const short24=v=>{v=v==null||v===""?"(empty)":String(v);return v.length>140?v.slice(0,137)+"…":v};
+function drawOrd24(){const ol=document.getElementById("l24ord");if(!ol||!LED24)return;
+  ol.innerHTML=LED24.order.map((k,i)=>`<li class="row between" style="gap:6px"><span>${esc((SECT24.find(s=>s[0]===k)||[k,k])[1])}</span><span class="row" style="gap:4px"><button type="button" class="q" data-l24mv="${i}" data-d="-1" aria-label="Move up">↑</button><button type="button" class="q" data-l24mv="${i}" data-d="1" aria-label="Move down">↓</button></span></li>`).join("")}
+// Everything in the editor, as the server expects it (same as Save).
+function body24(){readProducts();const body={};
+  document.querySelectorAll("#led [data-lf]").forEach(i=>body[i.dataset.lf]=i.type==="checkbox"?i.checked:i.value);
+  const t=document.querySelector('#led input[name="ltpl"]:checked'),c=document.querySelector('#led input[name="lthm"]:checked');body.template=t?t.value:"";body.theme=c?c.value:"";
+  body.gallery=LED.gallery;body.logo_media_id=LED.logo||"";
+  body.videos=LED.videos.filter(v=>/^m_/.test(v)).concat(($("#ledvidlinks")||{value:""}).value.split("\n").map(x=>x.trim()).filter(Boolean));
+  body.products=LED.products.filter(p=>p.name.trim());if(typeof readLedStyle==="function")body.style=readLedStyle();
+  return Object.assign(body,extra24())}
+function extra24(){const b={};const box=document.getElementById("led24");if(!box)return b;
+  box.querySelectorAll("[data-l24]").forEach(i=>{b[i.dataset.l24]=i.dataset.l24==="links"?i.value.split("\n").map(x=>x.trim()).filter(Boolean):i.value});
+  const sv=[],fq=[];box.querySelectorAll("[data-l24svc]").forEach(i=>{(sv[+i.dataset.i]=sv[+i.dataset.i]||{})[i.dataset.l24svc]=i.value});box.querySelectorAll("[data-l24faq]").forEach(i=>{(fq[+i.dataset.i]=fq[+i.dataset.i]||{})[i.dataset.l24faq]=i.value});
+  b.services=sv.filter(x=>x&&x.title);b.faq=fq.filter(x=>x&&x.q&&x.a);b.section_order=LED24?LED24.order:[];
+  const on=box.querySelector('[data-l24comp="on"]');if(on){const c={on:on.checked};box.querySelectorAll("[data-l24comp]").forEach(i=>{if(i.dataset.l24comp!=="on")c[i.dataset.l24comp]=i.value});b.comp=c.on?c:null}
+  const why=document.getElementById("l24why"),ok=document.getElementById("l24ok");b._reason=why?why.value:"";b._client_ok=!!(ok&&ok.checked);return b}
+// The normal "Save all changes" button also sends the new fields, the reason and the client-approved box.
+const _call24=call;
+call=async function(path,opt={}){if(LED&&opt&&opt.method&&/^\/api\/listings(\/[^/]+)?$/.test(path)&&opt.body&&typeof opt.body==="object"&&!opt.raw&&!opt.body._mode&&!("status" in opt.body&&Object.keys(opt.body).length===1))opt.body=Object.assign({},opt.body,extra24());
+  const j=await _call24(path,opt);if(j&&j.ok&&j.fit&&j.fit.hidden)setTimeout(()=>toast(j.fit.hidden),3300);return j};
+document.addEventListener("click",async e=>{if(!LED24)return;
+  const mv=e.target.closest("[data-l24mv]");if(mv){const i=+mv.dataset.l24mv,k=i+(+mv.dataset.d),o=LED24.order;if(k<0||k>=o.length)return;[o[i],o[k]]=[o[k],o[i]];drawOrd24();return}
+  if(e.target.closest("[data-l24draft]")){const b=body24();b._mode="draft";const j=await call("/api/listings/"+encodeURIComponent(LED24.id),{method:"PATCH",body:b});if(j.ok){toast(j.message);VIEWS.listings.open=LED24.id;go("listings")}return}
+  if(e.target.closest("[data-l24pub]")){const j=await call("/api/listings/"+encodeURIComponent(LED24.id),{method:"PATCH",body:{_mode:"publish_draft",_reason:($("#l24why")||{}).value||"",_client_ok:!!($("#l24ok")||{}).checked}});if(j.ok){toast(j.message);VIEWS.listings.open=LED24.id;go("listings")}return}
+  if(e.target.closest("[data-l24prev]")){const b=body24();const j=await call("/api/listings/"+encodeURIComponent(LED24.id)+"/preview",{method:"POST",body:b});if(j.ok){const box=document.getElementById("l24plink")||document.querySelector("[data-l24prev]").insertAdjacentElement("afterend",Object.assign(document.createElement("a"),{id:"l24plink",target:"_blank",rel:"noopener",className:"btn"}));box.href=j.url;box.textContent="Open the preview ↗";toast(j.message)}return}
+  const rs=e.target.closest("[data-l24restore]");if(rs){const ok=await ask("Type UNDO to put back the earlier version of this change");if(ok!=="UNDO")return;const j=await call("/api/activity/"+rs.dataset.l24restore+"/restore",{method:"POST",body:{}});if(j.ok){toast(j.message);VIEWS.listings.open=LED24.id;go("listings")}return}});
+document.addEventListener("click",e=>{if(e.target.closest("[data-ledclose]"))LED24=null});
+
+// ---------- Activity log: before and after for every listing change, with Undo ----------
+const _actView24=VIEWS.activity;
+VIEWS.activity=async()=>{await _actView24();const V=VIEWS.activity,month=V.month||new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}).slice(0,7);
+  const j=await call(`/api/activity?month=${month}&who=${encodeURIComponent(V.who||"")}`,{quiet:true});if(!j.ok)return;
+  const byId={};j.items.forEach(a=>byId[a.created_at+"|"+a.action]=a);
+  document.querySelectorAll(".actlog tbody tr").forEach(tr=>{const a=j.items[[...tr.parentNode.children].indexOf(tr)];if(!a||(!a.changes&&!a.reason&&!a.client_ok))return;
+    let c={};try{c=JSON.parse(a.changes||"{}")}catch{}const keys=Object.keys(c).filter(k=>k!=="draft");
+    tr.children[4].insertAdjacentHTML("beforeend",`${a.reason?`<div>Why: ${esc(a.reason)}</div>`:""}${a.client_ok?`<div><span class="pill confirmed">client approved</span></div>`:""}${keys.length?`<details><summary>Before and after (${keys.length})</summary>${keys.map(k=>`<div><b>${esc(k)}</b>: ${esc(short24(c[k][0]))} → ${esc(short24(c[k][1]))}</div>`).join("")}${a.listing_id?`<button type="button" class="q" data-l24restore2="${a.id}">Undo this change</button>`:""}</details>`:""}`)})};
+document.addEventListener("click",async e=>{const rs=e.target.closest("[data-l24restore2]");if(!rs)return;const ok=await ask("Type UNDO to put back the earlier version of this change");if(ok!=="UNDO")return;const j=await call("/api/activity/"+rs.dataset.l24restore2+"/restore",{method:"POST",body:{}});if(j.ok){toast(j.message);go("activity")}});
+
+// ---------- Staff: each helper's own alert email, for the kinds of things they handle ----------
+const ALERT24=[["listing","New listings"],["claim","Listing claims"],["event","Events waiting"],["report","Reports"],["import","Import failures"]];
+const _staffView24=VIEWS.staff;
+VIEWS.staff=async()=>{await _staffView24();const j=await call("/api/staff",{quiet:true});if(!j.ok)return;
+  const box=(s)=>{let k=[];try{k=JSON.parse(s&&s.notify_kinds||"[]")}catch{}return `<div class="full card" style="background:#f6f8f5"><b class="small">Email alerts for this helper</b> <span class="small muted">(optional; only for what their boxes above allow; each email goes only to them, with a link back to the staff panel)</span>
+    <label>Their alert email<input data-st24="email" type="email" value="${esc((s&&s.notify_email)||"")}" placeholder="their email"></label><div class="row">${ALERT24.map(([v,t])=>`<label class="row" style="font-weight:600"><input type="checkbox" data-st24k="${v}" ${k.includes(v)?"checked":""} style="width:auto"> ${t}</label>`).join("")}</div></div>`};
+  const f=$("#stf");if(f){const b=f.querySelector("button.o");if(b)b.closest(".full").insertAdjacentHTML("beforebegin",box(null))}
+  document.querySelectorAll("[data-staff]").forEach(c=>{const s=j.items.find(x=>x.email===c.dataset.staff);const r=c.querySelector("[data-stsave]");if(r)r.closest(".row").insertAdjacentHTML("beforebegin",box(s))});
+  const P=j.permNames||{};document.querySelectorAll("[data-perm='design'],[data-perm='publish'],[data-perm='plans']").forEach(i=>{const l=i.closest("label");if(l&&!l.dataset.v24){l.dataset.v24=1;l.style.color="#1b4fa0"}})};
+const _call24b=call;
+call=async function(path,opt={}){if(/^\/api\/staff(\/|$)/.test(path)&&opt&&opt.body&&(opt.method==="POST"||opt.method==="PATCH")){
+    const scope=path==="/api/staff"?$("#stf"):document.querySelector(`[data-staff="${CSS.escape(decodeURIComponent(path.split("/")[3]||""))}"]`);
+    if(scope){const em=scope.querySelector('[data-st24="email"]');opt.body=Object.assign({},opt.body,{notify_email:em?em.value:"",notify_kinds:[...scope.querySelectorAll("[data-st24k]")].filter(i=>i.checked).map(i=>i.dataset.st24k)})}}
+  return _call24b(path,opt)};
+
+// ---------- Settings: several alert addresses, summaries, Google Analytics ----------
+const _setView24=VIEWS.settings;
+VIEWS.settings=async()=>{await _setView24();if(ME.role==="staff")return;const j=await call("/api/settings",{quiet:true});const s=(j.ok&&j.settings)||{};
+  const em=document.querySelector('#ntf input[name="notify_email"]');if(em){em.type="text";em.closest("label").firstChild.textContent="Send alerts to (one or more emails, separated by commas)";em.placeholder="wisconsinoutdoors88@gmail.com, hello@poppnproductions.com"}
+  const sub=document.querySelector("#ntf .full.row");if(sub)sub.insertAdjacentHTML("beforebegin",`<label class="full">New listings and events (routine alerts)<select name="notify_routine"><option value="instant" ${!s.notify_routine||s.notify_routine==="instant"?"selected":""}>Email each one right away</option><option value="daily" ${s.notify_routine==="daily"?"selected":""}>One summary email a day (about 7 a.m.)</option><option value="weekly" ${s.notify_routine==="weekly"?"selected":""}>One summary email a week (Mondays)</option></select><span class="small muted">Claims, reports and import problems always email right away (unless turned off above).</span></label>`);
+  $("#main").insertAdjacentHTML("beforeend",`<form id="ga24" class="card form" style="margin-top:14px"><h3 class="full" style="margin:0">Google Analytics (visitor counts)</h3>
+    <span class="full small">Paste the <b>Measurement ID</b> from Google Analytics here (it starts with <b>G-</b>). The site starts counting visits right away; no code change or upload needed. Leave it blank to turn it off.</span>
+    <label class="full">Measurement ID<input name="ga_id" value="${esc(s.ga_id||"")}" placeholder="G-XXXXXXXXXX" autocomplete="off"></label>
+    <span class="full small muted">Where to find it: analytics.google.com → Admin (gear, bottom left) → Data streams → your website → Measurement ID.</span>
+    <div class="full"><button class="o">Save Google Analytics</button></div></form>`);
+  $("#ga24").onsubmit=async e=>{e.preventDefault();const r=await call("/api/settings",{method:"POST",body:Object.fromEntries(new FormData(e.target))});if(r.ok)toast("Saved. Visits show in Google Analytics within a day.")}};
+
+// ===================== v26 (Dec 2, 2026): Approvals, Approval Automation, homepage carousel, email status, Google setup =====================
+TABS.push(["approvals","Approvals"],["automation","Approval Automation"],["carousel","Homepage carousel"]);
+GROUPS[0][1].splice(1,0,"approvals");GROUPS[3][1].splice(1,0,"carousel");GROUPS[3][1].push("automation");OWNER_TABS.push("automation");
+if(ME.role==="staff"){const P=ME.perms||{};for(let i=TABS.length-1;i>=0;i--){const k=TABS[i][0];if(k==="automation"||(k==="approvals"&&!P.moderate)||(k==="carousel"&&!P.listings))TABS.splice(i,1)}}
+const _applyRole26=applyRole;applyRole=function(){_applyRole26();if(ME.role!=="staff")return;const P=ME.perms||{};for(let i=TABS.length-1;i>=0;i--){const k=TABS[i][0];if(k==="automation"||(k==="approvals"&&!P.moderate)||(k==="carousel"&&!P.listings))TABS.splice(i,1)}};
+document.head.insertAdjacentHTML("beforeend",`<style>
+.banner26{border-left:6px solid var(--bad,#b3261e);background:#fff4f2}.banner26.ok{border-left-color:#2e7d32;background:#f1f8f1}.banner26.warn{border-left-color:#c77700;background:#fff8ec}
+.lab26{display:inline-block;padding:2px 9px;border-radius:999px;font:700 12px system-ui}.lab26.pending{background:#fff1e6;color:#8a3b0c}.lab26.auto_approved{background:#e5f4e7;color:#1d5e22}.lab26.blocked,.lab26.rejected{background:#fde8e6;color:#8c1d14}.lab26.approved{background:#e7eefb;color:#1d3f8c}.lab26.undone,.lab26.reported{background:#eee;color:#333}
+.tog26{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.tog26:first-of-type{border-top:0}.tog26 input{width:22px;height:22px;flex:none;margin-top:2px}
+.qitem26{display:grid;gap:6px}.qitem26 .txt{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7f4;border-radius:8px;padding:8px}
+.steps26 li{margin:4px 0}
+</style>`);
+const DLAB26={pending:"Needs review",queued:"Needs review",auto_approved:"Auto-approved",blocked:"Blocked",approved:"Approved by a person",rejected:"Rejected",undone:"Undone",reported:"Reported"};
+
+// ---------- Today: email delivery, approvals summary, human check ----------
+const _today26=VIEWS.today;
+VIEWS.today=async()=>{await _today26();if(!SUM||!SUM.ok)return;const A=SUM.approvals||{},E=SUM.email||{},H=SUM.human||{};
+  const em=E.working?`<div class="card banner26 ok"><b>✅ Email delivery is working</b><span class="small">Last email delivered ${when(E.lastGood)}${E.failures?` · ${E.failures} failed recently (see Activity log)`:""}.</span></div>`
+    :`<div class="card banner26"><b>⚠ Email delivery not connected — check this panel daily</b><span class="small">${E.key?"An email key is saved, but no email has been delivered and logged yet. Send a test from Settings.":"No email service is connected, so alerts only show here in the admin."} New sign-ups, claims, reports and approvals wait in this panel.</span></div>`;
+  const ap=`<div class="card"><h3>Approvals today</h3><div class="row" style="flex-wrap:wrap;gap:8px"><span class="lab26 pending">${A.waiting||0} waiting</span><span class="lab26 auto_approved">${A.autoApproved||0} auto-approved</span><span class="lab26 pending">${A.queued||0} sent to review</span><span class="lab26 blocked">${A.blocked||0} blocked</span><span class="lab26 reported">${A.reported||0} reported</span><span class="lab26 undone">${A.undone||0} undone</span></div><span class="small muted">Approval Automation is <b>${A.master?"ON":"OFF"}</b>${A.master?"":" (a person reviews everything)"}.</span><div><button data-tab="approvals">Open approvals</button></div></div>`;
+  const hu=`<div class="card"><h3>"Are you human" check</h3><span>${H.on?`On (Cloudflare Turnstile). ${H.failedToday||0} failed check(s) today.`:"Off: the Turnstile keys are not added in Cloudflare yet. Forms still have rate limits and spam traps."}</span></div>`;
+  const g=$("#main .grid");if(g){g.insertAdjacentHTML("beforebegin",em);g.insertAdjacentHTML("afterbegin",ap+hu)}
+  $("#main").innerHTML=$("#main").innerHTML.replace("Posts go live right away; take down anything that breaks the rules.","Member posts wait in Approvals unless Approval Automation lets Trusted members post right away.")};
+
+// ---------- Approvals ----------
+VIEWS.approvals=async()=>{const j=await call("/api/approvals");if(!j.ok)return;const items=j.items||[],imports=items.filter(x=>x.type==="listing"&&x.review==="import"),rest=items.filter(x=>!(x.type==="listing"&&x.review==="import"));
+  const card=x=>`<div class="card qitem26" data-q26="${esc(x.type)}" data-id="${esc(x.id)}"><div class="row between"><b>${esc(x.title)}</b><span class="lab26 pending">Needs review</span></div>
+    <span class="small muted">${x.author?esc(x.author)+" · ":""}${x.number?esc(x.number)+" · ":""}${when(x.at)}${x.media?` · ${x.media} photo/video`:""}</span>
+    ${x.text?`<div class="txt small">${esc(x.text)}</div>`:""}${x.reason?`<span class="small"><b>Why it's waiting:</b> ${esc(x.reason)}</span>`:""}
+    <div class="acts"><button class="g" data-q26act="approve">✅ Approve</button><button class="r" data-q26act="reject">✖ Reject</button></div></div>`;
+  const rec=(j.recent||[]).slice(0,60).map(r=>`<tr><td class="small">${when(r.created_at)}</td><td><span class="lab26 ${esc(r.decision)}">${esc(DLAB26[r.decision]||r.decision)}</span></td><td class="small">${esc(r.object_type)} ${esc(String(r.object_id).slice(0,18))}</td><td class="small">${esc(r.reason||"")}<br><span class="muted">${esc(r.rule||"")}</span></td><td>${r.decision==="auto_approved"&&!r.undone_at?`<button class="r" data-u26="${r.id}">Undo</button>`:r.undone_at?`<span class="small muted">undone by ${esc(r.undone_by||"")}</span>`:""}</td></tr>`).join("");
+  $("#main").innerHTML=`<h2>Approvals</h2><p class="small muted" style="margin:0 0 10px">Everything waiting for a person: member posts, comments, forum topics and replies, new listings, events, ownership claims and owner link changes. Claims, paid events, billing and Founding spots are always reviewed by a person.</p>
+   ${imports.length?`<div class="card"><b>${imports.length} imported listing(s) from OpenStreetMap</b><span class="small muted">Free cards only (no page, no outside links shown). ${esc(imports.slice(0,8).map(x=>x.title.replace("New listing: ","")).join(", "))}${imports.length>8?"…":""}</span><div><button class="g" data-imp26>✅ Approve all imported listings</button></div></div>`:""}
+   <div class="grid">${rest.map(card).join("")||'<div class="card">Nothing is waiting. 🎉</div>'}</div>
+   <h3 style="margin-top:18px">Recent decisions</h3><div class="card" style="overflow-x:auto"><table class="actlog"><thead><tr><th>When</th><th>Decision</th><th>Item</th><th>Reason / rule</th><th></th></tr></thead><tbody>${rec||'<tr><td colspan="5" class="small muted">None yet.</td></tr>'}</tbody></table></div>`};
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-q26act]");if(b){const c=b.closest("[data-q26]"),act=b.dataset.q26act;let reason="";if(act==="reject"){reason=await ask("Reason (private, optional)",true);if(reason===null)return}
+    b.disabled=true;const j=await call(`/api/approvals/${c.dataset.q26}/${encodeURIComponent(c.dataset.id)}`,{method:"PATCH",body:{action:act,reason}});if(j.ok){toast(j.message||"Done");go("approvals")}else b.disabled=false;return}
+  const u=e.target.closest("[data-u26]");if(u){const r=await ask("Undo this automatic approval? It will be hidden (not deleted). Reason (optional)",true);if(r===null)return;const j=await call(`/api/approvals/moderation/${u.dataset.u26}`,{method:"PATCH",body:{action:"undo",reason:r}});if(j.ok){toast(j.message);go("approvals")}return}
+  const im=e.target.closest("[data-imp26]");if(im){im.disabled=true;const j=await call("/api/approvals/imports/all",{method:"PATCH",body:{action:"approve"}});if(j.ok){toast(j.message);go("approvals")}}});
+
+// ---------- Approval Automation (owner only) ----------
+const AUTO26=[["auto_master","Master switch","When this is OFF, a person reviews everything, no matter what the switches below say."],
+ ["auto_events","Free events from Trusted members","Only free events with complete details, valid dates and safe links. Paid or ticketed events always wait."],
+ ["auto_comments","Comments from Trusted members","After the spam, language, threat, personal-information and link checks."],
+ ["auto_replies","Forum replies and topics from Trusted members","Same checks as comments."],
+ ["auto_posts","Text-only community posts from Trusted members","Posts with photos or video always wait. Anything mentioning a child, an injury or a harvest dispute waits."],
+ ["auto_imports","Imported places and free directory cards (OpenStreetMap)","New free cards from the business import go live without the Approvals step."]];
+VIEWS.automation=async()=>{const j=await call("/api/settings");if(!j.ok)return;const s=j.settings||{};
+  $("#main").innerHTML=`<h2>Approval Automation</h2><form id="auto26" class="card">
+   <p class="small" style="margin:0">Plain rules decide; nothing is sent to an outside service. Everything starts <b>OFF</b>. Every automatic decision is saved in the Activity log with the rule and reason, and every automatic approval has an <b>Undo</b> in Approvals.</p>
+   ${AUTO26.map(([k,t,d])=>`<label class="tog26"><input type="checkbox" name="${k}" ${s[k]==="1"?"checked":""}><span><b>${t}</b><br><span class="small muted">${d}</span></span></label>`).join("")}
+   <div><button class="o">Save</button></div></form>
+   <div class="card" style="margin-top:14px"><h3 style="margin:0">Who counts as Trusted</h3><ul class="small" style="margin:0;padding-left:18px"><li><b>New:</b> first submission, or no clean history yet. Always reviewed.</li><li><b>Trusted:</b> confirmed email, agreed to the current Terms, at least 2 approved items, no open reports.</li><li><b>Restricted:</b> reported (until you review it), 2 or more rejected/removed items, suspended or banned. Always reviewed.</li></ul>
+   <span class="small muted">Always reviewed by a person: ownership claims, paid events, billing and Founding spots, nonprofit checks, sponsors, giveaways and ads, a new account's first item, photos/video from new members, anything about a child, harvest disputes, injury content, changes to outside links, address or exact map pin, and anything reported. The "are you human" check never makes anyone Trusted.</span></div>`;
+  $("#auto26").onsubmit=async e=>{e.preventDefault();const body={};AUTO26.forEach(([k])=>body[k]=e.target[k].checked?"1":"0");const r=await call("/api/settings",{method:"POST",body});if(r.ok)toast("Saved")}};
+
+// ---------- Homepage carousel ----------
+VIEWS.carousel=async()=>{const q=VIEWS.carousel.q||"";const j=await call("/api/carousel"+(q?"?q="+encodeURIComponent(q):""));if(!j.ok)return;const pos={};(j.order||[]).forEach((id,i)=>pos[id]=i+1);
+  $("#main").innerHTML=`<h2>Homepage carousel</h2><p class="small muted" style="margin:0 0 10px">"Featured Wisconsin Outdoor Businesses" on the homepage. In automatically: active <b>paid</b> Starter and Growth listings (Wisconsin and out-of-state) whose paid time hasn't run out. Out: free, unclaimed, pending, suspended and expired listings, and complimentary ones unless you switch them on. Today's order is a fair daily shuffle; Featured ones go first. With nobody in, the homepage shows "Your business could be featured here". Business of the Week/Month stay separate.</p>
+   <div class="row"><input id="cq26" placeholder="Find another listing by name…" value="${esc(q)}" style="flex:1"><button id="cg26">Search</button></div>
+   <div class="grid" style="margin-top:10px">${(j.items||[]).map(x=>`<div class="card" data-c26="${esc(x.id)}"><div class="row between"><b>${esc(x.name)}</b>${x.eligible?`<span class="lab26 auto_approved">In today${pos[x.id]?" · #"+pos[x.id]:""}</span>`:`<span class="lab26 undone">Not in</span>`}</div>
+     <span class="small muted">${[x.town,x.plan,x.number].filter(Boolean).map(esc).join(" · ")} · <b>${esc(x.why)}</b></span>
+     <div class="form"><label>Rotation<select data-cf="rotation"><option value="auto" ${x.rotation==="auto"?"selected":""}>Automatic (paid plans only)</option><option value="include" ${x.rotation==="include"?"selected":""}>Include (switched on by you)</option><option value="exclude" ${x.rotation==="exclude"?"selected":""}>Exclude</option></select></label>
+     <label>Start date<input type="date" data-cf="rot_start" value="${esc(x.rot_start||"")}"></label><label>End date<input type="date" data-cf="rot_end" value="${esc(x.rot_end||"")}"></label>
+     <label class="row" style="font-weight:600"><input type="checkbox" data-cf="home_featured" ${x.home_featured?"checked":""} style="width:auto"> Featured (shown first)</label><div class="full"><button data-csave26>Save</button></div></div></div>`).join("")||'<div class="card">No paid listings yet. The homepage shows "Your business could be featured here".</div>'}</div>`;
+  $("#cg26").onclick=()=>{VIEWS.carousel.q=$("#cq26").value;go("carousel")}};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-csave26]");if(!b)return;const c=b.closest("[data-c26]"),body={};c.querySelectorAll("[data-cf]").forEach(i=>body[i.dataset.cf]=i.type==="checkbox"?i.checked:i.value);
+  const j=await call(`/api/carousel/${encodeURIComponent(c.dataset.c26)}`,{method:"PATCH",body});if(j.ok){toast(j.message||"Saved");go("carousel")}});
+
+// ---------- Accounts: email confirmation, report hold, trust level ----------
+const _acctView26=VIEWS.accounts;
+VIEWS.accounts=async()=>{await _acctView26();document.querySelectorAll("[data-acct] .acts").forEach(a=>{if(a.querySelector("[data-aact26]"))return;
+  a.insertAdjacentHTML("beforeend",`<button class="k" data-aact26="trust">🛡 Trust level</button><button class="g" data-aact26="verify_email">✉ Mark email confirmed</button><button class="g" data-aact26="clear_hold">Lift report hold</button>`)})};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-aact26]");if(!b)return;const card=b.closest("[data-acct]"),act=b.dataset.aact26;
+  const j=await call(`/api/accounts/${encodeURIComponent(card.dataset.acct)}/${act}`,{method:"POST",body:{}});if(!j.ok)return;
+  if(act==="trust"){const L={new:"New",trusted:"Trusted",restricted:"Restricted"};toast(`${L[j.trust.level]||j.trust.level}: ${j.trust.why}${j.email_verified?" · email confirmed":" · email not confirmed"}`);return}
+  toast(j.message||"Saved");go("accounts")});
+
+// ---------- Settings: correct price note, and the Google setup steps ----------
+const _setView26=VIEWS.settings;
+VIEWS.settings=async()=>{await _setView26();
+  document.querySelectorAll("#setf .small.muted").forEach(sp=>{if(/Monthly plan prices/.test(sp.textContent))sp.textContent="Monthly plan prices (Starter $5 founder / $9, Growth $15 founder / $25, Creator & Podcast $3 / $7) are set in the site code. Out-of-state: $10 Starter / $30 Growth introductory through Dec 31, 2026, then $18/month or $180/year and $50/month or $500/year (the site and the billing switch over by date automatically). No subscription invoices are made before January 1, 2027."});
+  if(ME.role==="staff")return;const ga=$("#ga24");if(!ga)return;
+  ga.insertAdjacentHTML("afterend",`<div class="card" style="margin-top:14px"><h3 style="margin:0">How to set up Google Analytics (one time)</h3><ol class="small steps26" style="margin:0;padding-left:20px">
+   <li>Go to <b>analytics.google.com</b> and sign in with the Wisconsin Outdoors Google account.</li>
+   <li>Click <b>Admin</b> (gear, bottom left) → <b>Create</b> → <b>Property</b>.</li>
+   <li>Property name: <b>Wisconsin Outdoors</b>.</li>
+   <li>Reporting time zone: <b>United States</b>, <b>Central Time</b>.</li>
+   <li>Currency: <b>US Dollar ($)</b>. Click Next and answer the short business questions.</li>
+   <li>Choose <b>Web</b> and create a data stream for <b>https://wisconsin-outdoors.com</b> (stream name: Wisconsin Outdoors website).</li>
+   <li>Copy the <b>Measurement ID</b> that starts with <b>G-</b>.</li>
+   <li>Paste it into <b>Measurement ID</b> above and click <b>Save Google Analytics</b>. The Privacy page updates itself to say Google Analytics is used, with the new date.</li>
+   <li>Open wisconsin-outdoors.com on your phone, then in Google Analytics open <b>Reports → Realtime</b> and check that your visit shows.</li>
+   <li>Leave <b>Google Ads linking</b>, <b>ad personalization</b> and <b>Google Signals</b> turned off unless you decide otherwise later.</li></ol>
+   <span class="small muted">Google Search Console (so Google finds every page): at search.google.com/search-console add a <b>Domain</b> property for wisconsin-outdoors.com, verify it with Cloudflare when asked, then open Sitemaps and submit <b>https://wisconsin-outdoors.com/sitemap.xml</b>. Its status should say Success.</span></div>`)};
+
+// ===================== Dec 3: Site Content (owner; staff only for sections they are allowed) =====================
+TABS.push(["content","Site Content"]);GROUPS[3][1].splice(2,0,"content");
+const _applyRole26b=applyRole;applyRole=function(){_applyRole26b();if(ME.role!=="staff")return;const P=ME.perms||{};if(!Object.keys(P).some(k=>/^content_/.test(k)&&P[k])){for(let i=TABS.length-1;i>=0;i--)if(TABS[i][0]==="content")TABS.splice(i,1)}};
+VIEWS.content=async()=>{const j=await call("/api/content");if(!j.ok)return;const by={};j.items.forEach(x=>(by[x.section]=by[x.section]||[]).push(x));
+  const card=x=>{const cur=x.draft!=null?x.draft:(x.published!=null?x.published:x.builtin);
+    const st=x.draft!=null?`<span class="lab26 pending">Draft, not on the site yet</span>`:x.published!=null?`<span class="lab26 auto_approved">Published${x.published_at?" "+when(x.published_at):""}${x.published_by?" by "+esc(x.published_by):""}</span>`:`<span class="lab26 undone">Built-in words</span>`;
+    return `<div class="card" data-ct="${esc(x.key)}"${x.sensitive?' data-sens="1"':""}><div class="row between"><b>${esc(x.label)}</b>${st}</div>
+     ${x.sensitive?'<span class="small" style="color:var(--bad)">Prices, billing or Founding wording: you will be asked to type PUBLISH.</span>':""}
+     <textarea rows="${x.key==="menu.labels"||x.key==="contact.email"?1:3}" data-ctv>${esc(cur)}</textarea>
+     <span class="small muted">Plain words. **bold** and [link words](https://…) work. No code.</span>
+     ${x.published!=null?`<details><summary class="small muted">What is on the site now</summary><div class="small">${esc(x.published)}</div></details>`:""}
+     <div class="acts">${x.canEdit?`<button data-ctact="draft">💾 Save draft</button><button class="g" data-ctact="publish">✅ Publish</button>${x.published!=null?`<button class="k" data-ctact="revert">↩ Go back one version</button><button class="k" data-ctact="reset">Use the built-in words</button>`:""}`:'<span class="small muted">You can look but not change this one.</span>'}</div></div>`};
+  $("#main").innerHTML=`<h2>Site Content</h2><p class="small muted" style="margin:0 0 10px">Change everyday wording without touching code. <b>Save draft</b> keeps it private, <b>Preview</b> shows the drafts on the real site to you only, <b>Publish</b> puts it live. Every change is in the Activity log, and <b>Go back one version</b> undoes a publish. Terms and Privacy pages stay in the code (ask for changes) so their dates and notices stay correct.</p>
+   <div class="card row between"><span><b>Preview the drafts on the site</b><br><span class="small muted">Makes a private link that works for 2 hours.</span></span><button data-ctprev>👁 Make a preview link</button><div class="full" id="ctlink"></div></div>
+   ${Object.keys(j.sections).filter(s=>by[s]).map(s=>`<h3 style="margin-top:16px">${esc(j.sections[s])}</h3><div class="grid">${by[s].map(card).join("")}</div>`).join("")}`};
+document.addEventListener("click",async e=>{
+  const pv=e.target.closest("[data-ctprev]");if(pv){const j=await call("/api/content/preview",{method:"POST",body:{}});if(j.ok){const u="https://wisconsin-outdoors.com/#cpreview-"+j.token;$("#ctlink").innerHTML=`<span class="small">Open this link (only you): <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></span>`}return}
+  const b=e.target.closest("[data-ctact]");if(!b)return;const c=b.closest("[data-ct]"),key=c.dataset.ct,act=b.dataset.ctact;
+  if(act==="draft"||act==="publish"){const v=c.querySelector("[data-ctv]").value;const s=await call(`/api/content/${encodeURIComponent(key)}`,{method:"PATCH",body:{draft:v}});if(!s.ok)return;if(act==="draft"){toast(s.message);go("content");return}}
+  let body={};if((act==="publish"||act==="revert")&&c.dataset.sens){const t=await ask("This is price, billing or Founding wording. Type PUBLISH to confirm.");if(t!=="PUBLISH")return;body.confirm="PUBLISH"}
+  if(act==="reset"){const t=await ask("Type RESET to go back to the built-in words.");if(t!=="RESET")return}
+  const r=await call(`/api/content/${encodeURIComponent(key)}/${act}`,{method:"POST",body});if(r.ok){toast(r.message);go("content")}});
+
+// ===================== Dec 3: work queue, inbox statuses, importer status, alert choices, staff two-step note =====================
+ALERTS.push(["notify_registration","New member or business sign-up"],["notify_post","Post, photo or comment waiting for review"],["notify_ad","Advertising request (Business of the Week / Month)"],["notify_invoice","Invoices made or payment actions (owner only)"]);
+if(typeof ALERT24!=="undefined")ALERT24.push(["post","Posts waiting for review"],["registration","New sign-ups"]);
+const _setView26c=VIEWS.settings;
+VIEWS.settings=async()=>{await _setView26c();const n=document.querySelector("#ntf .full.small.muted");if(n)n.textContent="Alerts are sent by Cloudflare Email Service to verified addresses only (no Gmail password or token is ever stored). Everything also shows in Approvals and on the Today page, so nothing is lost if an email doesn't arrive. Staff get only the alerts their permissions cover, never billing.";};
+// Inbox: New → Reviewed → Approved → Published, or Suspended / Rejected. "Reviewed" never means approved.
+const ST26={new:"New",reviewed:"Reviewed (not approved)",approved:"Approved",published:"Published (live)",suspended:"Suspended",rejected:"Rejected",done:"Reviewed (not approved)"};
+const _inbox26=VIEWS.inbox;
+VIEWS.inbox=async()=>{await _inbox26();const sel=$("#ist");if(sel){const cur=VIEWS.inbox.st||"new";sel.innerHTML=["new","reviewed","approved","published","suspended","rejected","all"].map(s=>`<option value="${s}" ${s===cur?"selected":""}>${s==="all"?"All":ST26[s]}</option>`).join("")}
+  document.querySelectorAll("[data-sub] .pill").forEach(p=>{const k=p.textContent.trim();if(ST26[k]){p.textContent=ST26[k];p.classList.add("st26-"+k)}});
+  document.querySelectorAll('[data-sub] button[data-st="done"]').forEach(b=>{b.dataset.st="reviewed";b.textContent="Mark reviewed (not approved)"});
+  document.querySelectorAll('[data-sub] .row').forEach(r=>{if(r.querySelector("[data-st='rejected']")&&!r.querySelector("[data-st='suspended']"))r.querySelector("[data-st='rejected']").insertAdjacentHTML("beforebegin",'<button class="q" data-st="suspended">Suspend</button>')})};
+document.head.insertAdjacentHTML("beforeend",`<style>.pill.st26-reviewed{background:#eef0f4;color:#334}.pill.st26-approved{background:#e7eefb;color:#1d3f8c}.pill.st26-published{background:#e5f4e7;color:#1d5e22}.pill.st26-suspended{background:#fff1e6;color:#8a3b0c}.q26{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.q26 button{display:grid;gap:2px;text-align:left;padding:12px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line)}.q26 b{font-size:22px}.q26 .hot{border-color:var(--bad)}</style>`);
+// Approvals: one page with a card for every kind of waiting work
+const _appr26=VIEWS.approvals;
+VIEWS.approvals=async()=>{await _appr26();const j=await call("/api/approvals",{quiet:true});if(!j.ok||!j.queues)return;const Q=j.queues;
+  const c=(n,t,tab,kind)=>n==null?"":`<button data-q26tab="${tab}"${kind?` data-q26kind="${kind}"`:""} class="${n?"hot":""}"><b>${n}</b><span class="small">${t}</span></button>`;
+  $("#main h2").insertAdjacentHTML("afterend",`<div class="q26">${c(Q.registrations,"New sign-ups","inbox","registration")}${c(Q.claims,"Ownership claims","inbox","claim")}${c(Q.events,"Events","inbox","event")}${c(Q.posts,"Posts, photos, comments, forums","approvals")}${c(Q.reports,"Open reports","community")}${c(Q.invoices,"Invoices not paid yet","invoices")}${c(Q.failedImports,"Failed county checks (7 days)","imports")}${c(Q.failedEmails,"Failed alert emails (7 days)","activity")}</div>`)};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-q26tab]");if(!b)return;const t=b.dataset.q26tab;if(t==="inbox"){VIEWS.inbox.st="new";VIEWS.inbox.kind=b.dataset.q26kind||""}if(t!=="approvals")go(t)});
+// Business import: plain statuses, servers, next retry, one county at a time
+const RST26={completed:["Done","auto_approved"],zero:["No results","undone"],partial:["Partly done","pending"],failed:["Failed","blocked"]};
+VIEWS.imports=async()=>{const j=await call("/api/imports");if(!j.ok)return;const last=j.runs[0];
+  $("#main").innerHTML=`<h2>Business import</h2>
+   <div class="card"><span>Every hour the site checks one Wisconsin county in OpenStreetMap (a free public map) for outdoor businesses and public places. One county at a time; a run can't overlap another. New finds wait in Approvals (unless you turned on automatic approval for imports). Anything you or an owner edited, and every claimed listing, is never overwritten.</span>
+    <span class="small muted">${esc(j.note)}</span>
+    <div class="kpis"><div class="kpi"><span class="small muted">Now</span><b style="font-size:16px">${j.running?"Checking "+esc(j.runningCounty||"a county")+"…":j.paused?"Paused in Settings":"Waiting"}</b></div>
+     <div class="kpi"><span class="small muted">Last attempt</span><b style="font-size:16px">${last?esc(when(last.started))+" · "+esc(last.scope):"never"}</b></div>
+     <div class="kpi"><span class="small muted">Next county</span><b style="font-size:16px">${esc(j.nextCounty)}</b></div>
+     <div class="kpi"><span class="small muted">Next automatic try</span><b style="font-size:16px">${j.nextTry&&Date.parse(j.nextTry)>Date.now()?esc(when(j.nextTry))+" (waiting after a failure)":"next hour"}</b></div>
+     <div class="kpi"><span class="small muted">Businesses found so far</span><b>${j.osmListings}</b></div></div>
+    <div><button class="o" id="irun" ${j.running?"disabled":""}>${j.running?"A check is running…":"Check the next county now"}</button></div></div>
+   <div class="card" style="margin-top:12px"><h3 style="margin:0">Map servers</h3><div class="tablewrap"><table class="actlog"><thead><tr><th>Server</th><th>Status</th><th>Last worked</th><th>Last problem</th></tr></thead><tbody>${j.endpoints.map(e=>`<tr><td>${esc(e.host)}</td><td><span class="lab26 ${!e.last_ok&&!e.last_fail?"undone":e.ok?"auto_approved":"blocked"}">${!e.last_ok&&!e.last_fail?"Not tried yet":e.ok?"OK":"Resting until "+esc(when(e.retry_at))}</span></td><td class="small">${e.last_ok?esc(when(e.last_ok)):"—"}</td><td class="small">${esc(e.last_error||"")}${e.fails?" ("+e.fails+" in a row)":""}</td></tr>`).join("")}</tbody></table></div></div>
+   ${j.pausedCounties.length?`<div class="card" style="margin-top:12px;border-color:var(--bad)"><b>Counties paused after repeated failures</b><span class="small">They are skipped for now and tried again later: ${j.pausedCounties.map(p=>esc(p.county)+" (retry "+esc(when(p.retry_at))+")").join(", ")}</span></div>`:""}
+   <div class="tablewrap" style="margin-top:12px"><table class="actlog"><thead><tr><th>When</th><th>County</th><th>Result</th><th>New</th><th>Updated</th><th>Places</th><th>Server</th><th>Problem</th></tr></thead><tbody>${j.runs.map(r=>{const st=RST26[r.status]||(r.error?RST26.failed:RST26.completed);return `<tr><td>${when(r.started)}</td><td>${esc(r.scope)}</td><td><span class="lab26 ${st[1]}">${r.finished?st[0]:"Running…"}</span></td><td>${r.added}</td><td>${r.updated}</td><td>${r.places||0}</td><td class="small">${esc(r.endpoint||"")}</td><td class="small">${esc(r.error||"")}</td></tr>`}).join("")||'<tr><td colspan="8" class="empty">Not run yet.</td></tr>'}</tbody></table></div>`;
+  $("#irun").onclick=async e=>{e.target.disabled=true;e.target.textContent="Checking…";const r=await call("/api/imports/run",{method:"POST",body:{}});if(r.ok){const x=r.result;toast(x.county+": "+(RST26[x.status]||["Done"])[0]+(x.status==="failed"?" (the map servers were busy; it will try again later)":" · "+x.added+" new, "+x.updated+" updated"))}go("imports")}};
+// Today: email banner wording for Cloudflare alerts
+const _today26c=VIEWS.today;
+VIEWS.today=async()=>{await _today26c();const E=(SUM&&SUM.email)||{};const b=document.querySelector(".banner26:not(.ok) .small");if(b&&E.key&&E.how==="cloudflare-alerts")b.textContent="Cloudflare Email Service is connected for alerts, but no alert has been delivered and logged yet. Send a test alert from Settings."};
+// Staff: adding someone here is step 1 of 2
+const _staff26=VIEWS.staff;
+VIEWS.staff=async()=>{await _staff26();if(ME.role==="staff")return;$("#main h2").insertAdjacentHTML("afterend",`<div class="card banner26 warn"><b>Two steps for every helper</b><span class="small">1. Add them here with only the permissions they need. 2. In Cloudflare, add their exact email to the Access policy for the admin (Zero Trust → Access → Applications → the admin app → Policies → Include → Emails). Without step 2 they can't open the admin; without step 1 they get no panel. Your own owner email stays in both.</span></div>`)};
+
+
+// ---------- v27.1 (21.M): Moderation & messages ----------
+// Counts, switches, the report queue, appeals and account controls. Ordinary private messages are never shown here.
+TABS.push(["moderation","Moderation & messages"]);GROUPS[0][1].splice(2,0,"moderation");
+const _applyRole27=applyRole;applyRole=function(){_applyRole27();if(ME.role!=="staff")return;const P=ME.perms||{};if(!P.moderate&&!P.messages){for(let i=TABS.length-1;i>=0;i--)if(TABS[i][0]==="moderation")TABS.splice(i,1)}};
+const M27={status:"open",open:null};
+const FLAG27=[["feature_feed","Community Feed","Members can post, comment, reply and react. Off = everyone can still read."],["feature_dm","Private messages","Adult members can message each other."],["feature_bizmsg","Business messages","Customers can message businesses that turned messages on."],
+  ["feed_require_verified","Review new members before they post","New members can join and look around right away. They can post, comment and reply after you approve them below (or after their email is confirmed)."],["dm_require_verified","Review new members before they message","New members can send private and business messages after you approve them."]];
+const OUT27=[["dismiss","Close, no action"],["remove","Remove it"],["warn","Warn the member"],["remove_warn","Remove it and warn the member"],["suspend_messages","Turn off their messaging"]];
+VIEWS.moderation=async()=>{
+  const [st,rq,ap]=await Promise.all([call("/api/moderation/status"),call("/api/moderation/reports?status="+M27.status),call("/api/moderation/appeals",{quiet:true})]);
+  if(!st.ok){$("#main").innerHTML='<div class="card">'+esc(st.error||"You can't open this.")+'</div>';return}
+  const c=st.counts,F=st.flags,own=st.owner;
+  const kpi=(n,l,warn)=>`<div class="kpi"><span class="small">${l}</span><b${warn&&n?' style="color:var(--bad)"':''}>${n}</b></div>`;
+  const switches=`<div class="card"><h3>Switches</h3>${own?"":'<span class="small muted">Only Melissa can change these.</span>'}
+    <div class="m27kill ${F.messaging_kill?"on":""}"><div><b>Stop ALL new messages</b><br><span class="small">${F.messaging_kill?"ON: nobody can send private or business messages. Conversations are kept and can still be read.":"Off. Use this in an emergency (spam wave, abuse). Turning it on keeps every conversation."}</span></div>${own?`<button class="${F.messaging_kill?"":"x"}" data-m27flag="messaging_kill|${F.messaging_kill?0:1}">${F.messaging_kill?"Turn messages back on":"Stop all messages"}</button>`:""}</div>
+    ${FLAG27.map(([k,l,d])=>`<div class="m27flag"><div><b>${l}</b>: <span class="${F[k]?"m27on":"m27off"}">${F[k]?"ON":"OFF"}</span><br><span class="small muted">${d}</span></div>${own?`<button data-m27flag="${k}|${F[k]?0:1}">${F[k]?"Turn off":"Turn on"}</button>`:""}</div>`).join("")}
+    <div class="m27flag"><div><b>Automatic AI replies for businesses</b>: <span class="m27off">OFF</span><br><span class="small muted">${esc(st.ai_note)}</span></div></div></div>`;
+  const dash=`<div class="card"><h3>Right now</h3><div class="kpis">${kpi(c.members_waiting,"New members to review",1)}${kpi(c.reports_open,"Open reports",1)}${kpi(c.message_reports_open,"Reported messages",1)}${kpi(c.appeals_open,"Appeals waiting",1)}${kpi(c.posts_waiting+c.comments_waiting,"Posts & comments waiting")}${kpi(c.posts_24h,"Posts (24 h)")}${kpi(c.messages_24h,"Messages sent (24 h)")}${kpi(c.spam_blocked_24h,"Spam stopped (24 h)")}${kpi(c.flagged_24h,"Flagged messages (24 h)")}${kpi(c.requests_waiting,"Message requests waiting")}${kpi(c.businesses_on,"Businesses taking messages")}${kpi(c.dm_suspended,"Accounts with messaging off")}</div>
+    <span class="small muted">Counts only. Nobody, including you, can read ordinary private messages here. A message can only be opened after a member reports it, and every look is saved in the Activity log.</span></div>`;
+  const reports=rq.ok?rq.items:[];
+  const rep=reports.map(r=>`<div class="card m27rep" id="m27-${esc(r.id)}"><div class="row" style="justify-content:space-between"><b>${r.private?"🔒 Private message":esc(r.object_type)} · ${esc(r.reason)}</b><span class="small muted">${when(r.created_at)}</span></div>
+    <span class="small">Reported account: ${r.reported?`<b>${esc(r.reported.name)}</b> (${esc(r.reported.number)})${r.reported.handle?" @"+esc(r.reported.handle):""}${r.prior_reports?` · <b style="color:var(--bad)">${r.prior_reports} earlier report(s)</b>`:""}`:"unknown"} · Reported by: ${r.reporter?esc(r.reporter.name)+" ("+esc(r.reporter.number)+")":"a visitor"}</span>
+    ${r.details?`<span class="small">Their note: “${esc(r.details)}”</span>`:""}${r.status==="closed"?`<span class="small">Decided: <b>${esc(r.outcome||"")}</b> by ${esc(r.resolved_by||"")} · ${esc(r.note||"")}</span>`:""}
+    <div class="row">${r.can_open?`<button data-m27open="${esc(r.id)}">${r.private?"Open the reported message (logged)":"Open"}</button>`:`<span class="small muted">${r.private?"Only Melissa or staff with the reported-messages permission can open this.":"You can't open this."}</span>`}</div><div class="m27detail"></div></div>`).join("")||'<div class="empty">No '+M27.status+' reports.</div>';
+  const apps=(ap.ok?ap.items:[]).map(a=>`<div class="card"><b>${esc(a.name||"")} (${esc(a.number||"")}) · ${esc(a.object_type)}</b><span class="small muted">${when(a.created_at)} · ${a.status==="open"?"waiting":esc(a.status)+" by "+esc(a.decided_by||"")}</span><span>“${esc(a.text)}”</span>
+    ${a.status==="open"?`<label>Note to the member<input data-m27apnote="${esc(a.id)}" maxlength="600"></label><div class="row"><button data-m27ap="${esc(a.id)}|uphold">Keep the decision</button><button data-m27ap="${esc(a.id)}|reverse">Reverse it</button></div>`:(a.decision_note?`<span class="small">Note: ${esc(a.decision_note)}</span>`:"")}</div>`).join("")||'<div class="empty">No appeals.</div>';
+  const mw=await call("/api/moderation/members",{quiet:true});
+  const members=`<div class="card"><h3>New members to review (${(mw.items||[]).length})</h3><span class="small muted">They joined and can sign in and look around. Approve them so they can post, reply and send messages. If someone looks wrong, open Accounts to suspend or ban them.</span>${(mw.items||[]).map(a=>`<div class="m27flag"><div><b>${esc(a.name)}</b> (${esc(a.number)}) · ${esc(a.type)}${a.email?" · "+esc(a.email):""}<br><span class="small muted">${esc([a.town,a.county?a.county+" County":"",a.state].filter(Boolean).join(", "))} · joined ${when(a.created_at)}</span></div><button data-m27review="${esc(a.id)}">Approve</button></div>`).join("")||'<div class="small muted">Nobody is waiting.</div>'}</div>`;
+  $("#main").innerHTML=`<h2>Moderation &amp; messages</h2>${dash}${members}${switches}
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Reports</h3><div class="row"><button data-m27st="open" aria-pressed="${M27.status==="open"}">Open</button><button data-m27st="closed" aria-pressed="${M27.status==="closed"}">Decided</button></div></div>${rep}
+    <h3>Appeals</h3>${apps}
+    <div class="card"><h3>Account controls</h3><span class="small muted">Find a member by number (WO-M-0012) or email to mark them adult or minor, turn their messaging off or on, or send a warning.</span><div class="row"><input id="m27find" placeholder="WO-M-0012 or email" style="max-width:260px"><button data-m27find="1">Find</button></div><div id="m27acct"></div></div>`};
+function m27Detail(r,box){const R=r.report,ev=R.evidence||{};let h="";
+  if(R.object_type==="message"&&ev.messages){h=`<div class="m27ev"><span class="small muted">Frozen copy taken when it was reported (the last messages up to the reported one). This look was saved in the Activity log.</span>${ev.messages.map(m=>`<div class="m27msg${m.reported?" rep":""}"><span class="small"><b>${esc(m.sender||"")}</b>${m.as_business?" (business)":""} · ${when(m.created_at)}${m.reported?" · <b>REPORTED</b>":""}${m.spam_score>=40?" · spam score "+m.spam_score:""}</span><div>${esc(m.body)}</div></div>`).join("")}</div>`}
+  else if(r.history){const H=r.history;h=`<div class="m27ev"><span class="small">Created ${when(H.created_at)} by ${H.creator?esc(H.creator.name)+" ("+esc(H.creator.number)+")":"?"} · status <b>${esc(H.status)}</b> · ${esc(H.visibility)}${H.edited_at?" · edited "+when(H.edited_at):""}${H.deleted_at?" · deleted by the member "+when(H.deleted_at):""}</span><div class="m27msg rep">${esc(H.body)}</div>
+    ${H.edits.length?`<details><summary>Edit history (${H.edits.length})</summary>${H.edits.map(e=>`<div class="small">${when(e.created_at)}: “${esc(e.old_body)}” → “${esc(e.new_body)}”</div>`).join("")}</details>`:""}
+    <details><summary>Moderation history (${H.moderation.length}) · reports (${H.reports.length})</summary>${H.moderation.map(m=>`<div class="small">${when(m.created_at)} · ${esc(m.decision)} · ${esc(m.reason||"")}</div>`).join("")}${H.reports.map(x=>`<div class="small">Report ${when(x.created_at)} · ${esc(x.reason)} · ${esc(x.status)}</div>`).join("")}</details></div>`}
+  else h=`<pre class="small" style="white-space:pre-wrap">${esc(JSON.stringify(ev,null,1))}</pre>`;
+  const w=(r.warnings||[]).length?`<span class="small">Earlier warnings: ${r.warnings.map(x=>esc(x.reason)+" ("+day(x.created_at)+")").join("; ")}</span>`:"";
+  const dec=R.status==="open"?`<div class="m27dec"><label>What to do<select data-m27out>${OUT27.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label><label>Reason the member will see<input data-m27reason maxlength="200" placeholder="e.g. Repeated unwanted messages"></label><label>Private note (only admins see it)<input data-m27note maxlength="1000"></label><button data-m27decide="${esc(R.id)}">Save decision</button></div>`:"";
+  box.innerHTML=h+w+dec+(r.reported?m27AcctCtl(r.reported):"")}
+function m27AcctCtl(a){return `<div class="m27acct"><b>${esc(a.name)} (${esc(a.number)})</b><span class="small">Age: <b>${a.adult===1?"Adult":a.adult===0?"Minor (no private messages)":"Not confirmed (no private messages)"}</b> · Messaging: <b>${a.dm_suspended?"OFF":"on"}</b></span>
+  <div class="row"><button data-m27acct="${esc(a.id)}|adult|1">Mark adult</button><button data-m27acct="${esc(a.id)}|adult|0">Mark minor</button><button data-m27acct="${esc(a.id)}|dm_suspended|${a.dm_suspended?0:1}">${a.dm_suspended?"Turn messaging back on":"Turn messaging off"}</button></div>
+  <div class="row"><input data-m27warn="${esc(a.id)}" placeholder="Warning text the member will see" maxlength="200" style="max-width:340px"><button data-m27warnbtn="${esc(a.id)}">Send warning</button></div></div>`}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-m27review],[data-m27flag],[data-m27st],[data-m27open],[data-m27decide],[data-m27ap],[data-m27acct],[data-m27warnbtn],[data-m27find]");if(!t||tab!=="moderation")return;const d=t.dataset;
+  if(d.m27review){const j=await call("/api/moderation/accounts/"+d.m27review,{method:"POST",body:{review:1}});if(j.ok){toast("Approved. They got a welcome notice.");VIEWS.moderation()}return}
+  if(d.m27st){M27.status=d.m27st;return VIEWS.moderation()}
+  if(d.m27flag){const [k,v]=d.m27flag.split("|");if(k==="messaging_kill"&&v==="1"&&!confirm27("Stop ALL new messages for everyone? Existing conversations are kept."))return;
+    const reason=k==="messaging_kill"?prompt27():"";const j=await call("/api/moderation/flags",{method:"POST",body:{[k]:v==="1",_reason:reason}});if(j.ok)toast(j.message||"Saved.");return VIEWS.moderation()}
+  if(d.m27open){const box=t.closest(".m27rep").querySelector(".m27detail");box.innerHTML='<span class="small muted">Opening…</span>';const r=await call("/api/moderation/reports/"+d.m27open);if(!r.ok){box.innerHTML='<span class="small" style="color:var(--bad)">'+esc(r.error)+'</span>';return}m27Detail(r,box);return}
+  if(d.m27decide){const c=t.closest(".m27dec");const j=await call("/api/moderation/reports/"+d.m27decide+"/resolve",{method:"POST",body:{outcome:c.querySelector("[data-m27out]").value,reason:c.querySelector("[data-m27reason]").value,note:c.querySelector("[data-m27note]").value}});if(j.ok){toast(j.message);VIEWS.moderation()}return}
+  if(d.m27ap){const [id,dec]=d.m27ap.split("|");const n=document.querySelector(`[data-m27apnote="${id}"]`);const j=await call("/api/moderation/appeals/"+id,{method:"POST",body:{decision:dec,note:n?n.value:""}});if(j.ok){toast(j.message);VIEWS.moderation()}return}
+  if(d.m27acct){const [id,k,v]=d.m27acct.split("|");const j=await call("/api/moderation/accounts/"+id,{method:"POST",body:{[k]:+v}});if(j.ok){toast("Saved.");const box=t.closest(".m27acct");if(box&&j.account)box.outerHTML=m27AcctCtl(j.account)}return}
+  if(d.m27warnbtn){const i=document.querySelector(`[data-m27warn="${d.m27warnbtn}"]`);if(!i||!i.value.trim()){toast("Write the warning first.");return}const j=await call("/api/moderation/accounts/"+d.m27warnbtn,{method:"POST",body:{warn:i.value}});if(j.ok){toast("Warning sent.");i.value=""}return}
+  if(d.m27find){const q=($("#m27find").value||"").trim().toLowerCase();if(!q)return;const a=await call("/api/accounts?type=all&status=any");const hit=(a.items||[]).find(x=>String(x.number).toLowerCase()===q||String(x.email||"").toLowerCase()===q);
+    if(!hit){$("#m27acct").innerHTML='<span class="small">Nobody found.</span>';return}const r=await call("/api/moderation/accounts/"+hit.id);$("#m27acct").innerHTML=r.ok?m27AcctCtl(r.account)+`<span class="small muted">Reports about them: ${r.reports.length} · warnings: ${r.warnings.length} · messages sent: ${r.messages_sent} (count only)</span>`:""}});
+function confirm27(t){return window.confirm(t)}
+function prompt27(){return window.prompt("Why? (saved in the Activity log)","")||""}
+
+call("/api/whoami",{quiet:true}).then(w=>{ME=w.ok?w:{role:"owner"};applyRole();return call("/api/summary",{quiet:true})}).then(s=>{SUM=s;if(s.ok)$("#who").textContent=whoText();navRender();go(TABS.some(t=>t[0]===tab)?tab:"today")});
+</script>
+</body>
+</html>
