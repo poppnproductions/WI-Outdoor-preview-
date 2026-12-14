@@ -303,6 +303,12 @@ function publicTrim(l, o, botmId) {
   l.facebook = links.includes(l.facebook) ? l.facebook : null;
   l.links = JSON.stringify(links.filter((u) => u !== l.website && u !== l.facebook));
   if (lim.page !== 'site') l.reviews_url = null;
+  // V28 (contract 3 + addendum B): a Free business listing shows NO uploaded logo/photo, no description, no phone and no
+  // outside link: only name, category icon, city, county, Directions and Claim/Manage. Stored data is kept (shown again on upgrade).
+  if (lim.total === 0) {
+    l.logo_media_id = null; l.image_media_id = null; l.gallery = '[]'; l.videos = '[]'; l.products = '[]';
+    l.description = null; l.phone = null; l.website = null; l.facebook = null; l.links = '[]'; l.tagline = null; l.hours = null;
+  }
   // Home-based businesses choose what the map shows: exact spot, general area only, or no pin.
   if (l.map_pin === 'area') { l.address = null; if (l.lat != null) { l.lat = Math.round(l.lat * 50) / 50; l.lon = Math.round(l.lon * 50) / 50; } }
   if (l.map_pin === 'none') { l.address = null; l.lat = null; l.lon = null; }

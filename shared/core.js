@@ -407,22 +407,33 @@ export const ACCOUNT_TYPES = {
 };
 // cents = regular monthly price. founder = founding partner monthly price (Wisconsin only, locked for life).
 export const PLANS = {
-  // Controlling limits (Nov 28, 2026 plan rules, from Melissa's review). One place, used by the site, sign-up, My account, the admin and the server.
-  // gallery = photos besides the logo. total = most pictures in all, logo included. links = public links in all (website and Facebook count).
-  // page: none = directory card and map pin only; panel = details panel inside the directory; profile = simple creator page; site = own one-page website.
-  free:         { name: 'Free Listing',          cents: 0,                   gallery: 1,  total: 1,  videos: 0, products: 0, links: 0, page: 'none' },
-  starter:      { name: 'Starter Listing',       cents: 900,  founder: 500,  gallery: 5,  total: 6,  videos: 0, products: 0, links: 3, page: 'panel' },
-  growth:       { name: 'Growth Micro-Site',     cents: 2500, founder: 1500, gallery: 10, total: 11, videos: 1, products: 5, links: 5, page: 'site', style: true },
-  oos_starter:  { name: 'Out-of-State Starter',  cents: 1800,                gallery: 5,  total: 6,  videos: 0, products: 0, links: 3, page: 'panel' },
-  oos_growth:   { name: 'Out-of-State Growth',   cents: 5000,                gallery: 10, total: 11, videos: 1, products: 5, links: 5, page: 'site', style: true },
-  // Four images in all: one logo plus up to three photos.
-  nonprofit:    { name: 'Nonprofit / Club',      cents: 0,                   gallery: 3,  total: 4,  videos: 1, products: 0, links: 3, page: 'panel' },
-  member:       { name: 'Community Member',      cents: 0 },
-  // v27.1 (Section 21.B, approved by Melissa Dec 13, 2026): Basic $5 founding / $8 regular; Plus $12 founding / $18 regular.
-  creator:      { name: 'Creator',               cents: 800,  founder: 500,  gallery: 3,  total: 3,  videos: 0, products: 0, links: 1, page: 'profile' },
-  creator_plus: { name: 'Creator Plus',          cents: 1800, founder: 1200, gallery: 5,  total: 5,  videos: 1, products: 0, links: 7, page: 'site', style: true },
-  podcast:      { name: 'Podcast',               cents: 800,  founder: 500,  gallery: 3,  total: 3,  videos: 0, products: 0, links: 1, page: 'profile' },
-  podcast_plus: { name: 'Podcast Plus',          cents: 1800, founder: 1200, gallery: 5,  total: 5,  videos: 1, products: 0, links: 7, page: 'site', style: true },
+  // V28 LOCKED PLAN TABLE (contract Section 9 + Dec 13 Shop addendum). The ONE plan configuration: Pricing, Signup,
+  // owner dashboards, editor limits, admin and the server all read this object (owner overrides from Admin are applied on top).
+  // cents = regular monthly price; founder = Founding Partner monthly; yearFounder / yearRegular = yearly prices (null = not offered/not published).
+  // gallery = photos besides the logo; total = most pictures including the logo; links = general links; products = included product/service cards.
+  // addonCents/addonYear/addonMax = extra Shop product cards (Starter: none included, up to 2 add-ons; Growth: 5 included + up to 3 add-ons).
+  free:         { name: 'Free Listing', short: 'Free', cents: 0, gallery: 0, total: 0, videos: 0, products: 0, links: 0, page: 'none', logo: false, icon: true,
+                  who: 'Any Wisconsin outdoor business, shop, cabin or restaurant', founderEligible: false },
+  starter:      { name: 'Wisconsin Starter', short: 'Starter', cents: 900, founder: 500, yearFounder: 5000, yearRegular: null, gallery: 5, total: 6, videos: 0, products: 0, links: 3, page: 'panel', logo: true,
+                  addonCents: 400, addonYear: 4000, addonMax: 2, who: 'Wisconsin businesses that want their logo, photos, links and hours', founderEligible: true },
+  growth:       { name: 'Wisconsin Growth', short: 'Growth', cents: 2500, founder: 1500, yearFounder: 15000, yearRegular: null, gallery: 10, total: 11, videos: 1, products: 5, links: 5, page: 'site', style: true, logo: true,
+                  addonCents: 300, addonYear: 3000, addonMax: 3, who: 'Wisconsin businesses that want a full customizable micro-site', founderEligible: true },
+  oos_starter:  { name: 'Out-of-State Starter', short: 'OOS Starter', cents: 1800, yearRegular: 18000, gallery: 5, total: 6, videos: 0, products: 0, links: 3, page: 'panel', logo: true,
+                  addonCents: 400, addonYear: 4000, addonMax: 2, who: 'Businesses outside Wisconsin that serve Wisconsin outdoors people', founderEligible: false },
+  oos_growth:   { name: 'Out-of-State Growth', short: 'OOS Growth', cents: 5000, yearRegular: 50000, gallery: 10, total: 11, videos: 1, products: 5, links: 5, page: 'site', style: true, logo: true,
+                  addonCents: 300, addonYear: 3000, addonMax: 3, who: 'Out-of-state businesses that want a full micro-site', founderEligible: false },
+  // Four images in all: one logo plus up to three photos (existing nonprofit rule, unchanged).
+  nonprofit:    { name: 'Nonprofit / Club', short: 'Nonprofit', cents: 0, gallery: 3, total: 4, videos: 1, products: 0, links: 3, page: 'panel', logo: true, founderEligible: false },
+  member:       { name: 'Community Member', short: 'Member', cents: 0 },
+  // Creator/Podcast use the same price levels as Wisconsin business plans (keys kept so existing records keep working).
+  creator:      { name: 'Creator Starter', short: 'Creator Starter', cents: 900, founder: 500, yearFounder: 5000, yearRegular: 9000, gallery: 5, total: 6, videos: 0, products: 0, links: 3, page: 'profile', logo: true,
+                  addonCents: 400, addonYear: 4000, addonMax: 2, who: 'Wisconsin outdoor creators who want a profile', founderEligible: true },
+  creator_plus: { name: 'Creator Growth', short: 'Creator Growth', cents: 2500, founder: 1500, yearFounder: 15000, yearRegular: 25000, gallery: 10, total: 11, videos: 1, products: 5, links: 7, page: 'site', style: true, logo: true,
+                  addonCents: 300, addonYear: 3000, addonMax: 3, who: 'Creators who want a customizable micro-site, a featured video and merch links', founderEligible: true },
+  podcast:      { name: 'Podcast Starter', short: 'Podcast Starter', cents: 900, founder: 500, yearFounder: 5000, yearRegular: 9000, gallery: 5, total: 6, videos: 0, products: 0, links: 3, page: 'profile', logo: true,
+                  addonCents: 400, addonYear: 4000, addonMax: 2, who: 'Wisconsin outdoor podcasts that want a profile', founderEligible: true },
+  podcast_plus: { name: 'Podcast Growth', short: 'Podcast Growth', cents: 2500, founder: 1500, yearFounder: 15000, yearRegular: 25000, gallery: 10, total: 11, videos: 1, products: 5, links: 7, page: 'site', style: true, logo: true,
+                  addonCents: 300, addonYear: 3000, addonMax: 3, who: 'Podcasts that want a micro-site, a featured episode and merch links', founderEligible: true },
 };
 // Business of the Month: its own page for the month with up to 10 products, whatever plan it is on.
 export const BOTM_LIMITS = { gallery: 10, total: 11, videos: 1, products: 10, links: 5, page: 'site', style: true };

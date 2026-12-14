@@ -5,7 +5,7 @@
 import { json, nowIso, randomId, clean, getSettings, decide, recordDecision, isDuplicate, notifyOwner, publicPlace,
   linksIn, linkProblem, wiCounty, emailOn, slugify, planLimits, allLinks, notifyMember, commentLive } from '../../shared/core.js';
 
-export const REACTIONS = ['like', 'helpful', 'wow', 'congrats'];
+export const REACTIONS = ['like', 'nice', 'love', 'fire'];   // V28 contract 4: Like, Nice one, Love, Fire
 export const FEED_CATEGORIES = ['Fishing', 'Hunting', 'Trails & hiking', 'Paddling', 'Camping', 'Wildlife', 'Ice & snow', 'Family outdoors', 'Gear', 'Conservation', 'Other'];
 export const BIZ_TOPICS = ['Products', 'Services', 'Availability', 'Directions', 'Contact the business'];
 export const NOTIFY_KINDS = { replies: 'Replies to my posts and comments', mentions: 'When someone @mentions me', follows: 'New followers and follow requests', reactions: 'Reactions to my posts', messages: 'New private messages', requests: 'New message requests', business: 'Business inquiries (business owners)' };

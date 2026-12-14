@@ -10,7 +10,7 @@ const root = path.resolve(here, '..');
 const tmp = path.join(here, '.tmp');
 fs.rmSync(tmp, { recursive: true, force: true });
 for (const d of ['shared', 'site/src', 'admin/src']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
-for (const f of ['shared/core.js', 'shared/v271.js', 'site/src/worker.js', 'site/src/seo.js', 'site/src/social.js', 'site/src/app271.js', 'admin/src/auth.js', 'admin/src/import.js', 'admin/src/moderation.js', 'admin/src/v271admin.js']) fs.copyFileSync(path.join(root, f), path.join(tmp, f));
+for (const d of ['shared', 'site/src', 'admin/src']) for (const f of fs.readdirSync(path.join(root, d))) if (/\.(js|json)$/.test(f)) fs.copyFileSync(path.join(root, d, f), path.join(tmp, d, f));
 const adminSrc = fs.readFileSync(path.join(root, 'admin/src/worker.js'), 'utf8')
   .replace("import ADMIN_HTML from './admin.html';", 'const ADMIN_HTML = ' + JSON.stringify(fs.readFileSync(path.join(root, 'admin/src/admin.html'), 'utf8')) + ';');
 fs.writeFileSync(path.join(tmp, 'admin/src/worker.js'), adminSrc);
@@ -506,7 +506,7 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   let r, j;
   // Growth = micro-site, 7 products
   ({ j } = await S('/api/bootstrap'));
-  ok(j.plans.growth.products === 5 && j.plans.growth.gallery === 10 && j.plans.growth.videos === 1 && j.plans.growth.links === 5 && j.plans.starter.products === 0 && j.plans.starter.gallery === 5 && j.plans.starter.videos === 0 && j.plans.starter.links === 3 && j.plans.free.total === 1 && j.plans.free.videos === 0 && j.plans.free.links === 0 && j.plans.free.page === 'none' && !Object.values(j.plans).some((p) => /^micro/i.test(p.name)), 'Plan limits (Nov 28): Free 1 picture/no outside link/no page; Starter logo+5, 3 links, no video; Growth logo+10, 1 video, 5 links, 5 products');
+  ok(j.plans.growth.products === 5 && j.plans.growth.gallery === 10 && j.plans.growth.videos === 1 && j.plans.growth.links === 5 && j.plans.starter.products === 0 && j.plans.starter.gallery === 5 && j.plans.starter.videos === 0 && j.plans.starter.links === 3 && j.plans.free.total === 0 && j.plans.free.gallery === 0 && j.plans.free.videos === 0 && j.plans.free.links === 0 && j.plans.free.page === 'none' && !Object.values(j.plans).some((p) => /^micro/i.test(p.name)), 'V28 plan limits: Free no logo/photo, no link, no page; Starter logo+5, 3 links, no video; Growth logo+10, 1 video, 5 links, 5 products');
   await DB.prepare(`UPDATE listings SET plan='micro-site' WHERE id='wo-716reaper'`).run();
   await DB.prepare(`UPDATE meta SET v='5' WHERE k='schema'`).run();
   // migrations rerun on the next start
@@ -690,7 +690,7 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   ({ j } = await S('/api/bootstrap?v23c' + Date.now()));
   const cr = j.listings.find((l) => l.id === 'wo-critters');
   ok(cr.botm === 1 && JSON.parse(cr.products).length === 10, 'Business of the Month shows up to 10 products (never more)');
-  ok(j.plans.nonprofit.gallery === 3 && j.plans.nonprofit.total === 4 && j.plans.creator.videos === 0 && j.plans.creator.total === 3 && j.plans.creator.links === 1 && j.plans.creator_plus.videos === 1 && j.plans.creator_plus.total === 5 && j.plans.creator_plus.links === 7, 'Nonprofit (logo + 3) and creator limits (Creator: 3 pictures, 1 link, no video; Plus: 5 pictures, 1 video, 7 links)');
+  ok(j.plans.nonprofit.gallery === 3 && j.plans.nonprofit.total === 4 && j.plans.creator.videos === 0 && j.plans.creator.total === 6 && j.plans.creator.links === 3 && j.plans.creator.cents === 900 && j.plans.creator.founder === 500 && j.plans.creator_plus.videos === 1 && j.plans.creator_plus.total === 11 && j.plans.creator_plus.links === 7 && j.plans.creator_plus.products === 5 && j.plans.creator_plus.cents === 2500 && j.plans.creator_plus.founder === 1500, 'V28: Nonprofit (logo + 3); Creator Starter = $5/$9, logo+5, 3 links; Creator Growth = $15/$25, logo+10, 1 video, 7 links, 5 merch');
   // creators get a listing
   r = await reg({ type: 'creator', plan: 'Creator', fields: { name: 'Trail Cam Tales', email: 'trail@example.com', city: 'Minocqua', website: 'https://youtube.com/@trail', description: 'Trail camera videos' } });
   ({ j } = await S('/api/bootstrap?v23d' + Date.now()));
@@ -805,7 +805,7 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   const crCookie = r.cookie;
   r = await SR3('/api/me/listing', { method: 'PATCH', body: { videos: ['https://youtu.be/x'], links: ['https://instagram.com/one'] } }, crCookie);
   const CL = await DB.prepare(`SELECT videos,links FROM listings WHERE owner_email='onelink@example.com'`).first();
-  ok(JSON.parse(CL.videos).length === 0 && JSON.parse(CL.links).length === 0, 'Creator ($3): no video and 1 link in all');
+  ok(JSON.parse(CL.videos || '[]').length === 0 && JSON.parse(CL.links || '[]').length === 0, 'Creator Starter: no video; new links never go live without review');
   r = await reg({ type: 'creator', plan: 'Creator Plus', fields: { name: 'Plus Creator', email: 'plus@example.com', website: 'https://youtube.com/plus' } });
   r = await SR3('/api/me/listing', { method: 'PATCH', body: { videos: ['https://youtu.be/a', 'https://youtu.be/b'], links: Array.from({ length: 9 }, (_, i) => 'https://example.com/l' + i) } }, r.cookie);
   let PL = await DB.prepare(`SELECT id,videos,links,pending_owner FROM listings WHERE owner_email='plus@example.com'`).first();
@@ -1268,8 +1268,8 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   ok(fp && fp.category === 'Fishing' && fp.county === 'Waupaca' && fp.place === 'Wolf River' && fp.media.length === 1 && !('lat' in fp) && !('account_id' in fp), '21.M: post shows category, county and public place, with no coordinates or private ids');
 
   // react, save, share, comment, threaded reply, mention, follow
-  r = await T(`/api/posts/${postId}/react`, { method: 'POST', body: { kind: 'wow' } }, bob.cookie);
-  ok(r.j.ok && r.j.my_reaction === 'wow' && r.j.reactions.wow === 1, '21.M: reaction saved');
+  r = await T(`/api/posts/${postId}/react`, { method: 'POST', body: { kind: 'fire' } }, bob.cookie);
+  ok(r.j.ok && r.j.my_reaction === 'fire' && r.j.reactions.fire === 1, '21.M: reaction saved');
   r = await T(`/api/posts/${postId}/save`, { method: 'POST', body: {} }, bob.cookie);
   ok(r.j.ok && r.j.saved, '21.M: save works');
   r = await T(`/api/posts/${postId}/share`, { method: 'POST', body: { how: 'link' } }, bob.cookie);
@@ -1297,7 +1297,7 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   const bob2 = await login('bob.feed@example.com');
   feed = (await T('/api/feed?filter=following', {}, bob2)).j;
   fp = feed.posts.find((p) => p.id === postId);
-  ok(fp && fp.my_reaction === 'wow' && fp.saved && fp.comments.length === 3 && fp.comments.filter((c) => c.parent_id === c1).length === 2 && fp.shares === 1, '21.M: on a second device Bob sees his reaction, save, comments, replies and share count');
+  ok(fp && fp.my_reaction === 'fire' && fp.saved && fp.comments.length === 3 && fp.comments.filter((c) => c.parent_id === c1).length === 2 && fp.shares === 1, '21.M: on a second device Bob sees his reaction, save, comments, replies and share count');
   ok((await T('/api/me/saved', {}, bob2)).j.items.some((x) => x.id === postId), '21.M: saved post is in Saved on the other device');
   ok((await T('/api/feed?filter=county&county=Waupaca', {}, bob2)).j.posts.some((p) => p.id === postId) && !(await T('/api/feed?filter=county&county=Dane', {}, bob2)).j.posts.some((p) => p.id === postId), '21.M: Nearby/County filter');
   ok((await T('/api/feed?filter=following', {}, ann.cookie)).j.posts.every((p) => p.id !== postId), '21.M: Following filter only shows accounts you follow');
@@ -1538,13 +1538,13 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   // prices (21.B)
   const cat = (await T('/api/catalog')).j;
   const P = Object.fromEntries(cat.plans.map((x) => [x.key, x]));
-  ok(P.creator.cents === 800 && P.creator.founder === 500 && P.podcast.cents === 800 && P.podcast.founder === 500, 'v27.1: Creator/Podcast Basic is $5 founding, $8 regular');
-  ok(P.creator_plus.cents === 1800 && P.creator_plus.founder === 1200 && P.podcast_plus.cents === 1800 && P.podcast_plus.founder === 1200, 'v27.1: Creator/Podcast Plus is $12 founding, $18 regular');
+  ok(P.creator.cents === 900 && P.creator.founder === 500 && P.podcast.cents === 900 && P.podcast.founder === 500, 'V28: Creator/Podcast Starter is $5 founding, $9 regular (same as Wisconsin Starter)');
+  ok(P.creator_plus.cents === 2500 && P.creator_plus.founder === 1500 && P.podcast_plus.cents === 2500 && P.podcast_plus.founder === 1500, 'V28: Creator/Podcast Growth is $15 founding, $25 regular (same as Wisconsin Growth)');
   ok(P.oos_starter.cents === 1800 && P.oos_starter.year === 18000 && P.oos_growth.cents === 5000 && P.oos_growth.year === 50000, 'v27.1: out-of-state $18/$180 and $50/$500');
   ok(P.starter.cents === 900 && P.starter.founder === 500 && P.growth.cents === 2500 && P.growth.founder === 1500 && P.free.cents === 0, 'v27.1: Wisconsin Starter $5/$9 and Growth $15/$25 unchanged');
-  ok(P.creator.limits.links === 1 && P.creator.limits.videos === 0 && P.creator_plus.limits.links === 7 && P.creator_plus.limits.videos === 1 && P.creator_plus.limits.total === 5, 'v27.1: creator limits shown match the enforced limits');
+  ok(P.creator.limits.links === 3 && P.creator.limits.videos === 0 && P.creator_plus.limits.links === 7 && P.creator_plus.limits.videos === 1 && P.creator_plus.limits.total === 11, 'V28: creator limits shown match the enforced limits');
   const boot = (await T('/api/bootstrap?' + Date.now() + 'p2')).j;
-  ok(boot.catalog && boot.catalog.plans.find((x) => x.key === 'creator').cents === 800 && boot.plans.creator.cents === 800, 'v27.1: the homepage data uses the same one price list');
+  ok(boot.catalog && boot.catalog.plans.find((x) => x.key === 'creator').cents === 900 && boot.plans.creator.cents === 900, 'V28: the homepage data uses the same one price list');
   ok(!boot.catalog.addons.find((a) => a.key === 'video').available && boot.catalog.video_showcase.on === false, 'v27.1: Video Showcase stays "coming soon" until the owner turns it on');
   // owner can change a price (typed confirmation), staff cannot; new orders only
   let x = (await A('/api/v271/catalog', { method: 'PATCH', body: { plans: { creator: { cents: 900 } } } })).j;

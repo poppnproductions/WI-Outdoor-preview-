@@ -118,7 +118,7 @@ export async function cloneTick(env) {
   }
   // Step 3: verify counts, then make the copy safe for a preview (staging only).
   const after = {};
-  for (const t of st.tables) after[t] = (await dst.prepare(`SELECT COUNT(*) n FROM "${t}"`).first()).n;
+  for (const t of st.tables) after[t] = (await dst.prepare(`SELECT COUNT(*) n FROM "${t}"${t === 'meta' ? " WHERE k NOT LIKE 'clone_%'" : ''}`).first()).n;
   const mismatch = st.tables.filter((t) => after[t] !== st.counts[t]);
   let mediaOk = true;
   if (st.tables.includes('media')) {
