@@ -5,6 +5,7 @@
 {
   "name": "wi-outdoor-preview",
   "main": "site/src/worker.js",
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   "preview_urls": false,
@@ -19,8 +20,8 @@
   ],
   "vars": {
     "STAGING": "1",
-    "PREVIEW_GATE_HASH": "58c4f4101ed5cf081ba4aa90f2923091ebffe6ba792c4167cbc8a01e117b2968",
-    "ADMIN_EMAILS": "wisconsinoutdoors88@gmail.com"
+    "ADMIN_EMAILS": "wisconsinoutdoors88@gmail.com", "ADMIN_URL": "https://wi-outdoor-preview.poppnproductions.workers.dev/admin/"
   },
+  // Access codes for the preview are stored only as hashes in the staging database (table staging_config), never here.
   "observability": { "enabled": true }
 }

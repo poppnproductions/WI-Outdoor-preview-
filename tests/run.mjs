@@ -12,7 +12,8 @@ fs.rmSync(tmp, { recursive: true, force: true });
 for (const d of ['shared', 'site/src', 'admin/src']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
 for (const d of ['shared', 'site/src', 'admin/src']) for (const f of fs.readdirSync(path.join(root, d))) if (/\.(js|json)$/.test(f)) fs.copyFileSync(path.join(root, d, f), path.join(tmp, d, f));
 const adminSrc = fs.readFileSync(path.join(root, 'admin/src/worker.js'), 'utf8')
-  .replace("import ADMIN_HTML from './admin.html';", 'const ADMIN_HTML = ' + JSON.stringify(fs.readFileSync(path.join(root, 'admin/src/admin.html'), 'utf8')) + ';');
+  .replace("import ADMIN_HTML from './admin.html';", 'const ADMIN_HTML = ' + JSON.stringify(fs.readFileSync(path.join(root, 'admin/src/admin.html'), 'utf8')) + ';')
+  .replace("import V28_ADMIN_HTML from './v28admin.html';", 'const V28_ADMIN_HTML = ' + JSON.stringify(fs.readFileSync(path.join(root, 'admin/src/v28admin.html'), 'utf8')) + ';');
 fs.writeFileSync(path.join(tmp, 'admin/src/worker.js'), adminSrc);
 
 globalThis.caches = { default: { match: async () => null, put: async () => {} } };
@@ -892,14 +893,14 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   r = await SR3('/sitemap.xml'); const sm = await r.r.text();
   ok(/\/business\/critters-wolf-river-sports/.test(sm) && /\/directory</.test(sm) && /\/county\/winnebago-county/.test(sm) && /\/events\//.test(sm) && !/\/business\/two-link-bait/.test(sm), 'Sitemap lists pages, businesses with pages, counties and events (not Free cards)');
   r = await SR3('/business/critters-wolf-river-sports'); let html = await r.r.text();
-  ok(r.r.status === 200 && /<title>Critters Wolf River Sports/.test(html) && /rel="canonical" href="https:\/\/wisconsin-outdoors\.com\/business\/critters-wolf-river-sports"/.test(html) && /"@type":"LocalBusiness"/.test(html) && /WO_ROUTE=\{"view":"biz","id":"wo-critters"\}/.test(html), 'Business page address has its own title, canonical link, business details for Google and opens the page');
+  ok(r.r.status === 200 && /<title>Critters Wolf River Sports/.test(html) && /rel="canonical" href="https:\/\/wisconsin-outdoors\.com\/business\/critters-wolf-river-sports"/.test(html) && /"@type":"LocalBusiness"/.test(html) && /data-ssr="\/business\/critters-wolf-river-sports"/.test(html), 'Business page address has its own title, canonical link, business details for Google and opens the page');
   r = await SR3('/business/two-link-bait'); html = await r.r.text();
-  ok(/noindex/.test(html) && /"view":"directory","open"/.test(html), 'A Free card address opens the directory card and is not listed by Google');
+  ok(/noindex/.test(html) && /Two Link Bait/i.test(html), 'A Free card address opens the directory card and is not listed by Google');
   r = await SR3('/county/winnebago-county'); html = await r.r.text(); ok(r.r.status === 200 && /Winnebago County, Wisconsin/.test(html) && /Critters/.test(html), 'County pages list the businesses there');
   const ev = await DB.prepare(`SELECT id FROM events WHERE status='published' LIMIT 1`).first();
   r = await SR3('/events/' + ev.id); html = await r.r.text(); ok(r.r.status === 200 && /"@type":"Event"/.test(html), 'Each event has its own page address with event details for Google');
   r = await SR3('/business/not-a-real-place'); ok(r.r.status === 404 && /noindex/.test(await r.r.text()), 'A wrong address shows "Page not found" (404)');
-  r = await SR3('/maps'); html = await r.r.text(); ok(/<title>Wisconsin Outdoor Maps/.test(html) && /"view":"map"/.test(html), 'Main sections have their own addresses and titles (/maps, /events, /directory…)');
+  r = await SR3('/maps'); html = await r.r.text(); ok(/<title>Wisconsin Outdoor Maps/.test(html) && /data-ssr="\/maps"/.test(html), 'Main sections have their own addresses and titles (/maps, /events, /directory…)');
 }
 
 // ---------- v26 (Dec 2026): plans and dates, Turnstile, approval automation, carousel, volunteer, crawlers ----------
@@ -1662,6 +1663,168 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   ok(circ.open_until > new Date().toISOString() && !v271.importAllowedNow({ ...s0, import_circuit: JSON.stringify(circ) }, new Date('2026-12-14T09:00:00Z')).ok, 'v27.1: after repeated failures the importer rests instead of hammering the servers');
   await v271.recordImportOutcome(env, 'completed');
   ok(JSON.parse((await DB.prepare(`SELECT v FROM settings WHERE k='import_circuit'`).first()).v).fails === 0, 'v27.1: one success resets the circuit breaker');
+}
+
+// ---------- V28 (contract sections 9, Shop addendum, Dec 14 addenda A–Q) ----------
+{
+  const v28 = await import(path.join(tmp, 'site/src/v28.js'));
+  const T = async (p, opt = {}, cookie = '', e = env) => { const r = await site.fetch(req(p, { ...opt, headers: { ...(cookie ? { cookie } : {}), ...(opt.headers || {}) } }), e, ctx);
+    let j = null; try { j = await r.clone().json(); } catch {} return { r, s: r.status, j, cookie: (r.headers.get('set-cookie') || '').split(';')[0] }; };
+  const reg = async (type, plan, name, email, extra = {}) => { const r = await T('/api/register', { method: 'POST', body: { type, plan, password: 'v28test-pass1', agree_terms: true, agree_rules: true, age18: true, billing_ok: true, fields: { name, email, county: 'Winnebago', city: 'Oshkosh', ...extra } } }); return { cookie: r.cookie, a: await DB.prepare(`SELECT * FROM accounts WHERE email=?`).bind(email).first() }; };
+  // Plans and Shop entitlements
+  const P = core.PLANS;
+  ok(P.free.total === 0 && P.free.links === 0 && P.starter.cents === 900 && P.starter.founder === 500 && P.growth.cents === 2500 && P.growth.founder === 1500 && P.oos_starter.cents === 1800 && P.oos_growth.cents === 5000, 'V28: locked plan prices');
+  ok(P.starter.products === 0 && P.starter.addonMax === 2 && P.starter.addonCents === 400 && P.growth.products === 5 && P.growth.addonMax === 3 && P.growth.addonCents === 300, 'V28: Shop entitlements (Starter 0 + 2 add-ons at $4; Growth 5 + 3 at $3)');
+  const fr = await reg('business', 'free', 'Free Bait V28', 'free.v28@example.com');
+  let r = await T('/api/me/products', { method: 'POST', body: { name: 'Minnows', link: 'https://example.com' } }, fr.cookie);
+  ok(!r.j.ok, 'V28: a Free listing cannot add Shop products');
+  const st = await reg('business', 'starter', 'Starter Shop V28', 'starter.v28@example.com');
+  await DB.prepare(`UPDATE accounts SET billing='comped' WHERE id=?`).bind(st.a.id).run();
+  for (let i = 0; i < 3; i++) r = await T('/api/me/products', { method: 'POST', body: { name: 'Lure ' + i, link: 'https://example.com/' + i } }, st.cookie);
+  ok(!r.j.ok && (await DB.prepare(`SELECT COUNT(*) AS n FROM products WHERE listing_id=?`).bind(st.a.listing_id).first()).n === 2, 'V28: Starter stops at 2 product add-ons (a third needs Growth)');
+  ok((await DB.prepare(`SELECT COUNT(*) AS n FROM products WHERE listing_id=? AND addon=1`).bind(st.a.listing_id).first()).n === 2, 'V28: Starter products are marked as paid add-ons');
+  ok(!(await T('/api/shop')).j.products.some((p) => p.listing_id === st.a.listing_id), 'V28: new products wait for review before they show in the Shop');
+  const pr = await DB.prepare(`SELECT id FROM products WHERE listing_id=? LIMIT 1`).bind(st.a.listing_id).first();
+  await A('/api/v28/products/' + pr.id, { method: 'PATCH', body: { status: 'published' } });
+  ok(!(await T('/api/shop')).j.products.some((p) => p.id === pr.id), 'V28: products of a listing that is not live yet stay hidden');
+  await DB.prepare(`UPDATE listings SET status='published' WHERE id=?`).bind(st.a.listing_id).run();
+  ok((await T('/api/shop')).j.products.some((p) => p.id === pr.id), 'V28: an approved product shows in the Shop');
+  await T('/api/me/products/' + pr.id, { method: 'DELETE' }, st.cookie);
+  ok((await DB.prepare(`SELECT status FROM products WHERE id=?`).bind(pr.id).first()).status === 'deleted' && !(await T('/api/shop')).j.products.some((p) => p.id === pr.id), 'V28: removing a product unpublishes it but keeps the record');
+  // Free listing public data
+  const bj = (await T('/api/bootstrap')).j;
+  ok(bj.listings.filter((l) => l.page === 'none').every((l) => !l.logo_media_id && !l.phone && !l.website && !l.description), 'V28: Free listings show no logo, photo, phone, link or description');
+  ok(bj.plans.starter && bj.plans.starter.yearFounder === 5000 && !bj.plans.member, 'V28: the public plan table comes from the one locked plan configuration');
+  // CMS: draft is private, publish shows, versions restore, bad links blocked
+  r = await A('/api/v28/cms/notice', { method: 'PUT', body: { data: { short: 'Testing V28 notice', detailsList: ['One'], venmo: '@Example', on: true } } });
+  ok(r.j.ok && !(await T('/api/cms')).j.cms.notice, 'V28 CMS: a saved draft is not public');
+  await A('/api/v28/cms/notice/publish', { method: 'POST', body: {} });
+  ok((await T('/api/cms')).j.cms.notice.short === 'Testing V28 notice', 'V28 CMS: publishing makes it live');
+  await A('/api/v28/cms/notice', { method: 'PUT', body: { data: { short: 'Second version', on: true } } }); await A('/api/v28/cms/notice/publish', { method: 'POST', body: {} });
+  const vers = (await A('/api/v28/cms/notice/versions')).j.versions;
+  await A('/api/v28/cms/notice/restore', { method: 'POST', body: { id: vers.find((v) => v.version === 1).id } }); await A('/api/v28/cms/notice/publish', { method: 'POST', body: {} });
+  ok((await T('/api/cms')).j.cms.notice.short === 'Testing V28 notice' && vers.length === 2, 'V28 CMS: an older version can be brought back (rollback)');
+  r = await A('/api/v28/cms/nav', { method: 'PUT', body: { data: { top: [['Home', '/'], ['Bad', '/no-such-page'], ['Events', '/events']], ribbon: [], bottom: [['Home', '/', 'home'], ['Events', '/events', 'events'], ['More', '/more', 'more']] } } });
+  ok(!r.j.ok && /not a page/.test(r.j.error), 'V28 CMS: a broken menu link is blocked');
+  r = await A('/api/v28/cms/nav', { method: 'PUT', body: { data: { top: [['Events', '/events'], ['More', '/more'], ['Maps', '/maps']], ribbon: [], bottom: [['Home', '/', 'home'], ['Events', '/events', 'events'], ['More', '/more', 'more']] } } });
+  ok(!r.j.ok && /Home/.test(r.j.error), 'V28 CMS: the menu must keep Home');
+  r = await A('/api/v28/cms/hero', { method: 'PUT', body: { data: { title: 'Hi', image: 'm_abcdefabcdef' } } });
+  ok(!r.j.ok && /alt text/.test(r.j.error), 'V28 CMS: a hero photo needs alt text');
+  const staffTok = await token({ aud: [AUD], email: 'helperv28@example.com', exp: now + 3600, iat: now, iss: TEAM });
+  await DB.prepare(`INSERT OR REPLACE INTO staff (email,name,perms,active,created_at) VALUES ('helperv28@example.com','Helper',?,1,?)`).bind(JSON.stringify({ content: true }), new Date().toISOString()).run();
+  r = await A('/api/v28/cms/notice/publish', { method: 'POST', body: {} }, staffTok);
+  ok(!r.j.ok, 'V28 roles: a content helper can save drafts but cannot publish');
+  r = await A('/api/v28/notify', { method: 'PUT', body: { matrix: {} } }, staffTok);
+  ok(!r.j.ok, 'V28 roles: a content helper cannot change alert settings');
+  // Ads: schedule, label, measure, cap, expire
+  r = await A('/api/v28/ads', { method: 'POST', body: { slot: 'directory', kind: 'sponsored', status: 'live', title: 'Spring Sale', link: '/directory', impression_cap: 2 } });
+  const adId = r.j.id;
+  ok((await T('/api/ads')).j.ads.directory.some((a) => a.id === adId), 'V28 ads: a live ad is served to its slot');
+  await T(`/api/ads/${adId}/view`, { method: 'POST', body: {} }); await T(`/api/ads/${adId}/view`, { method: 'POST', body: {} }); await T(`/api/ads/${adId}/click`, { method: 'POST', body: {} });
+  const stt = await DB.prepare(`SELECT SUM(views) AS v, SUM(clicks) AS c FROM ad_stats WHERE placement_id=?`).bind(adId).first();
+  ok(stt.v === 2 && stt.c === 1, 'V28 ads: views and clicks are counted');
+  ok(!((await T('/api/ads')).j.ads.directory || []).some((a) => a.id === adId), 'V28 ads: an ad stops at its view cap');
+  r = await A('/api/v28/ads', { method: 'POST', body: { slot: 'events', status: 'live', title: 'Old ad', ends: '2020-01-01T00:00:00Z' } });
+  ok(!((await T('/api/ads')).j.ads.events || []).some((a) => a.id === r.j.id), 'V28 ads: an expired ad stops automatically');
+  r = await A('/api/v28/ads', { method: 'POST', body: { slot: 'kids', kind: 'sponsored', status: 'live', title: 'Beer night' } });
+  ok(!r.j.ok, 'V28 ads: Kids & Families only takes ads marked family-safe');
+  // Guardian permissions: deny by default, technically enforced, revocable
+  const par = await reg('member', 'member', 'Pat Parent', 'parent.v28@example.com');
+  r = await T('/api/guardian/consents', { method: 'POST', body: { child_first_name: 'Sam Smith', age_band: 'under13', signed_name: 'Pat Parent', adult: true, guardian: true, permissions: { story: true } } }, par.cookie);
+  const gc = await DB.prepare(`SELECT * FROM guardian_consents WHERE id=?`).bind(r.j.id).first();
+  ok(r.j.ok && gc.child_first_name === 'Sam' && JSON.parse(gc.permissions).show_photo === false && gc.status === 'pending' && gc.review_at, 'V28 kids: consent keeps first name only, everything else off, waits for review, has a review date');
+  ok(!(await T('/api/guardian/consents', { method: 'POST', body: { child_first_name: 'Al', age_band: 'under13', signed_name: 'X', permissions: {} } }, par.cookie)).j.ok, 'V28 kids: only an adult parent/guardian can sign');
+  const up = await site.fetch(req('/api/upload/private', { method: 'POST', raw: true, body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(300).fill(1)]), type: 'image/jpeg', headers: { cookie: par.cookie } }), env, ctx);
+  const upj = await up.json();
+  r = await T('/api/guardian/submissions', { method: 'POST', body: { consent_id: gc.id, kind: 'first-catch', title: 'First fish', original_media_id: upj.id } }, par.cookie);
+  ok(!r.j.ok && /photo/.test(r.j.error), 'V28 kids: a photo is refused when the parent did not allow photos');
+  ok((await site.fetch(req('/media/' + upj.id), env, ctx)).status === 404, 'V28 kids: a private original is never served publicly');
+  r = await T('/api/guardian/submissions', { method: 'POST', body: { consent_id: gc.id, kind: 'first-catch', title: 'First fish', story: 'Caught a bluegill' } }, par.cookie);
+  ok(r.j.ok, 'V28 kids: an allowed story can be sent for review');
+  r = await A('/api/v28/kids/' + r.j.id, { method: 'PATCH', body: { status: 'published' } });
+  ok(!r.j.ok && /permission first/.test(r.j.error), 'V28 kids: nothing publishes before the permission form is approved');
+  await A('/api/v28/consents/' + gc.id, { method: 'PATCH', body: { status: 'approved' } });
+  const ks = await DB.prepare(`SELECT id FROM kid_submissions WHERE consent_id=?`).bind(gc.id).first();
+  await A('/api/v28/kids/' + ks.id, { method: 'PATCH', body: { status: 'published' } });
+  const kidPub = (await T('/api/kids')).j.items.find((x) => x.id === ks.id);
+  ok(kidPub && kidPub.name === 'A young outdoorsperson' && !kidPub.town && !kidPub.photo, 'V28 kids: public card hides the name, town and photo unless allowed');
+  await T('/api/guardian/consents/' + gc.id, { method: 'PATCH', body: { revoke: true } }, par.cookie);
+  ok(!(await T('/api/kids')).j.items.some((x) => x.id === ks.id) && (await DB.prepare(`SELECT status FROM guardian_consents WHERE id=?`).bind(gc.id).first()).status === 'revoked', 'V28 kids: withdrawing permission hides everything at once and is recorded');
+  ok(!/api\/(kids|guardian)[^'"\n]*(message|dm|chat)/i.test(fs.readFileSync(path.join(root, 'site/src/v28.js'), 'utf8')), 'V28 kids: there is no child messaging path');
+  // Contests: original + hash kept, declaration required, duplicates blocked, estimates labeled
+  await DB.prepare(`UPDATE contests SET status='open', starts='2020-01-01T00:00', ends='2099-01-01T00:00' WHERE id='ct-buckfever-2027'`).run();
+  const hunter = par;
+  const orig = await (await site.fetch(req('/api/upload/private', { method: 'POST', raw: true, body: new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0x45, 0x78, 0x69, 0x66, ...new Array(400).fill(7)]), type: 'image/jpeg', headers: { cookie: hunter.cookie } }), env, ctx)).json();
+  r = await T('/api/contests/ct-buckfever-2027/entries', { method: 'POST', body: { title: 'My buck', agree_rules: true, original_media_id: orig.id } }, hunter.cookie);
+  ok(!r.j.ok && /edits/.test(r.j.error), 'V28 contests: the entrant must declare edits and confirm nothing was generated or stretched');
+  r = await T('/api/contests/ct-buckfever-2027/entries', { method: 'POST', body: { title: 'My buck', agree_rules: true, edits: 'none', no_ai_edits: true, original_media_id: orig.id, measurements: { inside_spread: 18, main_left: 22, main_right: 22, points_left: [5, 9, 8], points_right: [5, 9, 8], circ_left: [4.5, 4, 3.75, 3.5], circ_right: [4.5, 4, 3.75, 3.5] } } }, hunter.cookie);
+  const ce = await DB.prepare(`SELECT * FROM contest_entries WHERE id=?`).bind(r.j.id).first();
+  const om = await DB.prepare(`SELECT sha256 FROM media WHERE id=?`).bind(orig.id).first();
+  ok(r.j.ok && ce.original_sha256 === om.sha256 && ce.original_sha256.length === 64 && JSON.parse(ce.declaration).edits === 'none', 'V28 contests: the original file fingerprint and the edit declaration are stored');
+  ok(JSON.parse(ce.flags).some((f) => /angle/.test(f)), 'V28 contests: missing angles are flagged for the human judge');
+  r = await T('/api/contests/ct-buckfever-2027/entries', { method: 'POST', body: { title: 'Again', agree_rules: true, edits: 'none', no_ai_edits: true, original_media_id: orig.id } }, hunter.cookie);
+  ok(!r.j.ok && /already/.test(r.j.error), 'V28 contests: the same photo cannot be entered twice');
+  r = await A('/api/v28/entries/' + ce.id, { method: 'PATCH', body: { official_score: 150 } });
+  ok(!r.j.ok && /certified measurer/.test(r.j.error), 'V28 scoring: an official score needs the certified measurer and system');
+  const est = v28.scoreEstimate({ inside_spread: 18, main_left: 22, main_right: 22, points_left: [5, 9, 8], points_right: [5, 9, 8], circ_left: [4.5, 4, 3.75, 3.5], circ_right: [4.5, 4, 3.75, 3.5] });
+  ok(est.gross === 137.5 && est.net === 137.5 && /Estimate only/.test(est.disclaimer), 'V28 scoring: the estimator adds typical measurements and labels the result an estimate');
+  // Badges: evidence required, public check, revocation keeps the account
+  r = await A('/api/v28/badges', { method: 'POST', body: { account_id: par.a.id, kind: 'veteran', label: 'Veteran' } });
+  ok(!r.j.ok, 'V28 badges: a protected badge needs written proof of how it was verified');
+  r = await A('/api/v28/badges', { method: 'POST', body: { account_id: par.a.id, kind: 'veteran', label: 'Veteran', level: 'verified', evidence: 'DD-214 seen in person' } });
+  let bv = (await T('/api/badges/verify?id=' + r.j.id)).j.badge;
+  ok(bv.valid && bv.issuer === 'Wisconsin Outdoors' && !('evidence' in bv), 'V28 badges: anyone can check a badge; private proof is never shown');
+  await A(`/api/v28/badges/${r.j.id}/revoke`, { method: 'POST', body: { reason: 'Test' } });
+  bv = (await T('/api/badges/verify?id=' + r.j.id)).j.badge;
+  ok(!bv.valid && (await DB.prepare(`SELECT status FROM accounts WHERE id=?`).bind(par.a.id).first()).status !== 'deleted', 'V28 badges: removing a badge keeps the account');
+  // Live Hub: no member streaming; checklist + emergency stop
+  ok((await T('/api/live')).j.member_streaming === false && (await T('/api/live')).j.provider.connected === false, 'V28 Live: members cannot stream; the provider shows as not connected');
+  r = await A('/api/v28/live/streams', { method: 'POST', body: { title: 'Ice safety', starts: '2027-01-10T18:00', status: 'live', watch_url: 'https://www.youtube.com/watch?v=x' } });
+  ok(!r.j.ok && /checklist/.test(r.j.error), 'V28 Live: a show cannot go live before the safety checklist');
+  const ck = Object.fromEntries(v28.LIVE_CHECKLIST.map(([k]) => [k, true]));
+  r = await A('/api/v28/live/streams', { method: 'POST', body: { title: 'Ice safety', starts: '2027-01-10T18:00', status: 'live', watch_url: 'https://www.youtube.com/watch?v=x', checklist: ck } });
+  await A('/api/v28/live/kill', { method: 'POST', body: { reason: 'test' } });
+  ok(r.j.ok && (await DB.prepare(`SELECT status FROM live_streams WHERE id=?`).bind(r.j.id).first()).status === 'ended', 'V28 Live: the emergency stop ends live shows');
+  await A('/api/v28/live/kill', { method: 'POST', body: { off: false } });
+  // Notification matrix and email safety
+  r = await A('/api/v28/notify', { method: 'PUT', body: { matrix: { kid_consent: 'now', feedback: 'digest', merch: 'off' } } });
+  const mx = (await A('/api/v28/notify')).j.matrix;
+  ok(mx.kid_consent === 'now' && mx.feedback === 'digest' && mx.merch === 'off', 'V28 alerts: each event can be right away, daily summary or off');
+  const envA = { ...env, STAGING: '1' };
+  const ob0 = (await DB.prepare(`SELECT COUNT(*) AS n FROM outbox`).first()).n;
+  await v28.notify(envA, 'kid_consent', 'Parent permission to review', 'A parent sent a form.');
+  const ob = await DB.prepare(`SELECT * FROM outbox ORDER BY id DESC LIMIT 1`).first();
+  ok((await DB.prepare(`SELECT COUNT(*) AS n FROM outbox`).first()).n === ob0 + 1 && ob.status === 'preview_only' && !/Sam|token|password/i.test(ob.body), 'V28 alerts: in the preview an alert is held in the outbox (never emailed) and has no child details');
+  // Moderation helper suggests, never decides; kill switch
+  ok(v28.agentReview('Selling bitcoin cheap whatsapp me').decision !== 'allow' && v28.agentReview('Nice walleye on the Wolf today').decision === 'allow', 'V28 helper: flags spam, allows normal posts');
+  const AG = [['Shined deer last night lol', 'review'], ['Call me at 920-555-1234 for my address 12 Main St', 'review'], ['Great day ice fishing with my daughter', 'allow'], ['my son is 9, we live at 44 Oak St, call 920 555 1212', 'hold']];
+  ok(AG.every(([t, d]) => v28.agentReview(t, { kidsArea: true }).decision === d), 'V28 helper: labeled safety test set gives the expected suggestions');
+  // Media library needs alt text
+  r = await A('/api/v28/media/m_abcdefabcdef', { method: 'PUT', body: { alt: '' } });
+  ok(!r.j.ok && /alt/.test(r.j.error), 'V28 photo library: alt text is required');
+  // Pages: real addresses with their own metadata
+  const hp = await (await site.fetch(req('/kids'), env, ctx)).text();
+  ok(/<title>Kids &amp; Families/.test(hp) && /rel="canonical" href="https:\/\/wisconsin-outdoors.com\/kids"/.test(hp), 'V28 pages: each page has its own title and canonical address');
+  ok((await site.fetch(req('/plans'), env, ctx)).status === 301, 'V28 pages: old addresses redirect to the new ones');
+
+  // Preview gate fails closed and admin needs its own code
+  const envS = { ...env, STAGING: '1' };
+  let g = await site.fetch(req('/'), envS, ctx); ok(g.status === 401 && /locked/.test(await g.text()), 'V28 staging: with no access code set, the preview stays locked');
+  const gh = crypto.createHash ? null : null;
+  const hashHex = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const envG = { ...env, STAGING: '1', PREVIEW_GATE_HASH: await hashHex('wo-gate:right-code-xyz') };
+  g = await site.fetch(new Request('https://wisconsin-outdoors.example/__preview', { method: 'POST', body: new URLSearchParams({ code: 'wrong' }) }), envG, ctx); ok(g.status === 401, 'V28 staging: a wrong preview code is refused');
+  g = await site.fetch(new Request('https://wisconsin-outdoors.example/__preview', { method: 'POST', body: new URLSearchParams({ code: 'right-code-xyz' }) }), envG, ctx);
+  const gc2 = (g.headers.get('set-cookie') || '').split(';')[0];
+  g = await site.fetch(new Request('https://wisconsin-outdoors.example/about', { headers: { cookie: gc2 } }), envG, ctx);
+  ok(g.status === 200 && /noindex/.test(g.headers.get('x-robots-tag') || ''), 'V28 staging: the right code opens the preview, and every page says noindex');
+  g = await site.fetch(new Request('https://wisconsin-outdoors.example/admin/', { headers: { cookie: gc2 } }), envG, ctx); ok(g.status === 200 && /admin code/.test(await g.text()), 'V28 staging: the admin needs its own separate code');
+  g = await site.fetch(new Request('https://wisconsin-outdoors.example/admin/api/summary', { headers: { cookie: gc2 } }), envG, ctx); ok(g.status === 401, 'V28 staging: admin data is refused without the admin code');
+  g = await site.fetch(req('/admin/'), env, ctx); ok(g.status === 302, 'V28: outside the preview, /admin is not served by the public site');
+  // No AI vendor words anywhere in the V28 code
+  const v28code = ['site/src/v28.js', 'site/src/pages.js', 'site/src/adminmount.js', 'admin/src/v28admin.html', ...fs.readdirSync(path.join(root, 'site/public/app')).filter((f) => f.endsWith('.js')).map((f) => 'site/public/app/' + f)].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+  ok(!/openai|anthropic|chatgpt|claude|copilot|gemini|gpt-4/i.test(v28code), 'V28: no AI vendor names in the code');
+  ok(!/\bBrett\b|Melissa Popp/i.test(v28code), 'V28: no personal names in the public code');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -15,27 +15,28 @@ import { PLANS, nowIso, randomId, clean, isEmail, getSettings, sendEmail, slugif
 const money = (c) => c == null ? '' : '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 // What each plan includes, in the words Melissa approved (Section 2). The limits themselves live in PLANS (enforced on the server).
 export const PLAN_COPY = {
+  // V28: wording matches the locked plan table in shared/core.js (PLANS). Numbers come from PLANS.
   free: { group: 'business', who: 'Every Wisconsin outdoor business: bait shops, guides, restaurants, supper clubs, gift shops, cabins, campgrounds',
-    includes: ['Directory card and business-map pin only', '1 logo or photo', 'Directions (Google Maps link) to your business', 'No outside website or social-media links',
-      'No separate details page or micro-site', 'Claim your listing and request corrections', 'Does not count as a Founding Partner'] },
-  starter: { group: 'business', who: 'Small, seasonal and side businesses that want to be seen',
-    includes: ['Expanded listing details page', 'Logo + up to 5 business photos', 'Up to 3 outside links', 'Hours, contact information and events', 'No video and no products',
-      'In the paid-business rotation on the homepage', 'Wisconsin paid Starter may qualify for a Founding Partner spot'] },
+    includes: ['Directory card and map pin with a category icon', 'No uploaded logo or photos', 'Directions (Google Maps link) and Claim', 'No outside website or social-media links',
+      'No separate details page or micro-site', 'Does not count as a Founding Partner'] },
+  starter: { group: 'business', who: 'Wisconsin businesses that want their logo, photos, links and hours',
+    includes: ['Expanded listing details page', 'Logo + up to 5 photos', 'Up to 3 outside links', 'Hours, contact information and events', 'No video; up to 2 Shop product cards as add-ons',
+      'Homepage partner rotation', 'Can hold a Founding Partner rate'] },
   growth: { group: 'business', who: 'Your own branded page inside Wisconsin Outdoors. Great if you don\'t have a website.', best: true,
-    includes: ['Your own customizable one-page micro-site', 'Logo + up to 10 business photos', '1 video embed (YouTube, Vimeo or Facebook link)',
-      'Up to 5 general links and 5 product or service cards (each with its own photo)', 'Paid-business rotation and priority placements', 'Wisconsin paid Growth may qualify for a Founding Partner spot'] },
-  oos_starter: { group: 'oos', who: 'USA-made, outdoor-related brands outside Wisconsin',
-    includes: ['Same as Wisconsin Starter: details page, logo + 5 photos, 3 outside links, hours, contact and events', 'No video and no products', 'Paid-business rotation', 'Not a Founding Partner rate'] },
-  oos_growth: { group: 'oos', who: 'Out-of-state brands that want a full page',
-    includes: ['Same as Wisconsin Growth: own micro-site, logo + 10 photos, 1 video embed, 5 general links + 5 product or service cards', 'Paid-business rotation and priority placements', 'Not a Founding Partner rate'] },
-  creator: { group: 'creator', who: 'YouTubers, photographers, writers and outdoor pages that earn money',
-    includes: ['A simple profile page', 'Up to 3 photos in all, including your profile picture', '1 link (your channel, show or page)', 'Short bio, type and area', 'No video on this plan'] },
-  creator_plus: { group: 'creator', who: 'Creators who want their own page',
-    includes: ['Your own creator page with style choices', 'Up to 5 photos in all', '1 featured video link', 'Up to 7 links (channels, shows, stores, socials)', 'Priority placement + homepage rotation'] },
-  podcast: { group: 'creator', who: 'Wisconsin outdoor podcasts',
-    includes: ['A simple show page', 'Up to 3 photos in all, including your cover art', '1 link (where to listen)', 'Short description, host and area', 'No video on this plan'] },
-  podcast_plus: { group: 'creator', who: 'Podcasts that want their own page',
-    includes: ['Your own show page with style choices', 'Up to 5 photos in all', '1 featured episode or video link', 'Up to 7 links (platforms, socials, store)', 'Priority placement + homepage rotation'] },
+    includes: ['Your own customizable micro-site', 'Logo + up to 10 photos', '1 video link (YouTube, Vimeo or Facebook)', 'Up to 5 links and 5 Shop product cards (up to 3 more as add-ons)',
+      'Homepage partner rotation and priority placements', 'Can hold a Founding Partner rate'] },
+  oos_starter: { group: 'oos', who: 'Businesses outside Wisconsin that serve Wisconsin outdoors people',
+    includes: ['Same as Wisconsin Starter: details page, logo + 5 photos, 3 links, hours, contact and events', 'Homepage partner rotation', 'Not a Founding Partner rate'] },
+  oos_growth: { group: 'oos', who: 'Out-of-state businesses that want a full micro-site',
+    includes: ['Same as Wisconsin Growth: micro-site, logo + 10 photos, 1 video link, 5 links + 5 Shop product cards', 'Priority placements', 'Not a Founding Partner rate'] },
+  creator: { group: 'creator', who: 'Wisconsin outdoor creators who want a profile',
+    includes: ['Profile page', 'Logo + up to 5 photos', 'Up to 3 links (channel, show, socials)', 'No video; up to 2 Shop product cards as add-ons', 'Can hold a Founding Partner rate'] },
+  creator_plus: { group: 'creator', who: 'Creators who want a customizable micro-site',
+    includes: ['Your own creator micro-site with style choices', 'Logo + up to 10 photos', '1 featured video link', 'Up to 7 links and 5 Shop product cards (merch)', 'Priority placement + homepage rotation'] },
+  podcast: { group: 'creator', who: 'Wisconsin outdoor podcasts that want a profile',
+    includes: ['Show profile page', 'Cover art + up to 5 photos', 'Up to 3 links (where to listen)', 'No video; up to 2 Shop product cards as add-ons', 'Can hold a Founding Partner rate'] },
+  podcast_plus: { group: 'creator', who: 'Podcasts that want a micro-site',
+    includes: ['Your own show micro-site with style choices', 'Cover art + up to 10 photos', '1 featured episode or video link', 'Up to 7 links and 5 Shop product cards (merch)', 'Priority placement + homepage rotation'] },
   nonprofit: { group: 'free', who: 'Nonprofits, conservation clubs, rod & gun clubs, Legions, VFWs, ATV & snowmobile clubs',
     includes: ['Organization profile', '4 images in all: your logo + up to 3 photos', '1 video embed', 'Up to 3 links', 'Free event listings', 'Nonprofit / Community badge', 'Checked before it goes live'] },
 };
@@ -76,8 +77,8 @@ export function catalog(s = {}) {
   let o = {}; try { o = JSON.parse(s.catalog_overrides || '{}') || {}; } catch {}
   const plans = Object.entries(PLAN_COPY).map(([key, c]) => {
     const p = PLANS[key];
-    const year = key.startsWith('oos_') ? p.cents * 10 : null;
-    const founderYear = p.founder ? p.founder * 10 : null;
+    const year = p.yearRegular || null;          // V28 locked plan table
+    const founderYear = p.yearFounder || null;
     return { key, name: p.name, group: c.group, who: (o[key] && o[key].who) || c.who, includes: (o[key] && Array.isArray(o[key].includes) && o[key].includes) || c.includes, best: !!c.best,
       cents: p.cents, founder: p.founder || null, year, founder_year: founderYear,
       price: p.cents ? money(p.cents) + '/mo' : 'Free', founder_price: p.founder ? money(p.founder) + '/mo' : null,
@@ -352,8 +353,8 @@ export async function search(db, q, { limit = 6 } = {}) {
     db.prepare(`SELECT id,name,type,handle,county FROM accounts WHERE status='active' AND type IN ('creator','podcast') AND (lower(name) LIKE ? OR lower(handle) LIKE ?) LIMIT ?`).bind(like, like, limit).all().catch(() => ({ results: [] })),
   ]);
   const counties = WI_COUNTIES.filter((c) => c.toLowerCase().includes(term.replace(/\s*county$/, ''))).slice(0, 4).map((c) => ({ id: slugify(c), title: c + ' County', url: '/county/' + slugify(c) + '-county', icon: '📍' }));
-  const acts = ACTIVITIES.filter(([k, n]) => n.toLowerCase().includes(term) || k.includes(term)).slice(0, 4).map(([k, n, i]) => ({ id: k, title: n, url: '/activity/' + k, icon: i }));
-  const tools = TOOLS.filter(([k, n]) => n.toLowerCase().includes(term) || k.includes(term)).slice(0, 3).map(([k, n, i]) => ({ id: k, title: n, url: '/explore/' + k, icon: i }));
+  const acts = ACTIVITIES.filter(([k, n]) => n.toLowerCase().includes(term) || k.includes(term)).slice(0, 4).map(([k, n, i]) => ({ id: k, title: n, url: '/explore/' + k, icon: i }));
+  const tools = TOOLS.filter(([k, n]) => n.toLowerCase().includes(term) || k.includes(term)).slice(0, 3).map(([k, n, i]) => ({ id: k, title: n, url: k === 'dnr' ? '/dnr-licensing' : '/tools/' + k, icon: i }));
   const groups = [
     { key: 'places', label: 'Places & access points', items: places.results.map((p) => ({ id: p.id, title: p.name, sub: [p.layer, p.county && p.county + ' County'].filter(Boolean).join(' · '), url: '/maps?place=' + encodeURIComponent(p.id), icon: '📍' })) },
     { key: 'activities', label: 'Activities', items: acts },

@@ -1,7 +1,7 @@
 // Wisconsin Outdoors: code shared by the public site worker and the private admin worker.
 // Plain JavaScript, no outside packages. Both workers use the same D1 database (binding name: DB).
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;   // V28: add-only tables/columns in site/src/v28.js
 
 // Every table the site uses. Safe to run many times ("IF NOT EXISTS").
 export const SCHEMA = [
@@ -866,7 +866,7 @@ export const isGrowthPlan = (plan) => plan === 'growth' || plan === 'oos_growth'
 //     Used for owner and staff ALERTS. Members can't get email this way.
 //  2. EMAIL  = Cloudflare Email Sending binding (paid Workers plan): any address, so member emails (confirm email, password reset) work.
 //  3. RESEND_API_KEY = Resend (older option, still supported).
-export const emailOn = (env) => !!(env && (env.RESEND_API_KEY || env.EMAIL));          // member emails possible
+export const emailOn = (env) => (env && env.STAGING === '1') || !!(env && (env.RESEND_API_KEY || env.EMAIL));          // member emails possible
 export const alertsOn = (env) => !!(env && (env.RESEND_API_KEY || env.EMAIL || env.ALERTS)); // owner/staff alerts possible
 const ALERT_FROM = (env) => env.ALERT_FROM || 'alerts@wisconsin-outdoors.com';
 function mime(from, to, subject, text) {
@@ -928,17 +928,18 @@ export const ALERT_KINDS = { listing: 'routine', event: 'routine', registration:
 // Staff only ever get alerts their permissions cover. Advertising and invoice/payment alerts are owner-only (no billing to staff).
 const STAFF_ALERT_PERM = { listing: 'listings', claim: 'listings', event: 'events', report: 'moderate', post: 'moderate', registration: 'accounts', import: 'listings' };
 export const ownerEmails = (s) => String(s.notify_email || 'wisconsinoutdoors88@gmail.com').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(isEmail).slice(0, 5);
+export const adminUrl = (env) => (env && env.ADMIN_URL) || 'https://wisconsin-outdoors-test-admin.poppnproductions.workers.dev/';
 export async function notifyOwner(env, kind, subject, text) {
   try {
     const s = await getSettings(env.DB);
-    const body = text + '\n\nOpen the admin to review it: https://wisconsin-outdoors-test-admin.poppnproductions.workers.dev/\n(Sign-in required. This email is only an alert; nothing is approved until you do it in the admin.)';
+    const body = text + '\n\nOpen the admin to review it: ' + adminUrl(env) + '\n(Sign-in required. This email is only an alert; nothing is approved until you do it in the admin.)';
     const routine = ALERT_KINDS[kind] === 'routine';
     let sent = 0;
     if (s['notify_' + kind] !== 'off') {
       if (routine && (s.notify_routine === 'daily' || s.notify_routine === 'weekly')) {
         await env.DB.prepare(`INSERT INTO settings (k,v) VALUES ('alert_queue', ?) ON CONFLICT(k) DO UPDATE SET v=substr(COALESCE(settings.v,'')||?, -6000)`)
           .bind(new Date().toISOString().slice(0, 16) + ' ' + subject + '\n', new Date().toISOString().slice(0, 16) + ' ' + subject + '\n').run();
-      } else if (alertsOn(env)) {
+      } else if (alertsOn(env) || (env && env.STAGING === '1')) {   // the preview keeps alerts in the outbox instead of sending
         for (const to of ownerEmails(s)) { const r = await sendEmail(env, { to, subject: 'Wisconsin Outdoors: ' + subject, text: body, kind: 'alert: ' + kind, who: 'system' }); if (r.ok) sent++; }
       }
     }
@@ -947,7 +948,7 @@ export async function notifyOwner(env, kind, subject, text) {
       for (const st of results) {
         let perms = {}, kinds = []; try { perms = JSON.parse(st.perms || '{}'); kinds = JSON.parse(st.notify_kinds || '[]'); } catch {}
         if (!perms[STAFF_ALERT_PERM[kind]] || !kinds.includes(kind) || !isEmail(st.notify_email)) continue;
-        await sendEmail(env, { to: st.notify_email, subject: 'Wisconsin Outdoors staff: ' + subject, text: 'Hi ' + st.name + ',\n\n' + body.replace('https://wisconsin-outdoors-test-admin.poppnproductions.workers.dev/', 'your staff admin link'), kind: 'staff alert: ' + kind, who: 'system' });
+        await sendEmail(env, { to: st.notify_email, subject: 'Wisconsin Outdoors staff: ' + subject, text: 'Hi ' + st.name + ',\n\n' + body.replace(adminUrl(env), 'your staff admin link'), kind: 'staff alert: ' + kind, who: 'system' });
       }
     }
     return alertsOn(env) ? { ok: true, sent } : { ok: false, error: 'Email sending is not set up yet.' };
@@ -956,12 +957,14 @@ export async function notifyOwner(env, kind, subject, text) {
 // Daily or weekly summary of routine alerts (called by the admin's daily schedule).
 export async function sendDigest(env, force = false) {
   const s = await getSettings(env.DB);
-  if (!(s.notify_routine === 'daily' || s.notify_routine === 'weekly') || !alertsOn(env)) return { ok: false };
+  // V28: items set to "digest" in the notification matrix go into the same queue; they are sent daily unless the owner chose weekly.
+  const v28digest = /"digest"/.test(s.notify_matrix || '') || !s.notify_matrix;
+  if (!(s.notify_routine === 'daily' || s.notify_routine === 'weekly' || v28digest) || !alertsOn(env)) return { ok: false };
   const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short' }).format(new Date());
   if (!force && s.notify_routine === 'weekly' && day !== 'Mon') return { ok: false };
   const q = String(s.alert_queue || '').trim();
   if (!q) return { ok: true, empty: true };
-  for (const to of ownerEmails(s)) await sendEmail(env, { to, subject: 'Wisconsin Outdoors: your ' + s.notify_routine + ' summary', text: 'Since the last summary:\n\n' + q + '\n\nOpen the admin to review: https://wisconsin-outdoors-test-admin.poppnproductions.workers.dev/', kind: 'digest', who: 'system' });
+  for (const to of ownerEmails(s)) await sendEmail(env, { to, subject: 'Wisconsin Outdoors: your ' + (s.notify_routine === 'weekly' ? 'weekly' : 'daily') + ' summary', text: 'Since the last summary:\n\n' + q + '\n\nOpen the admin to review: ' + adminUrl(env) + '', kind: 'digest', who: 'system' });
   await env.DB.prepare(`UPDATE settings SET v='' WHERE k='alert_queue'`).run();
   return { ok: true };
 }

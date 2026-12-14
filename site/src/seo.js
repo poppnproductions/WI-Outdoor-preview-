@@ -32,7 +32,7 @@ const countySlug = (c) => slugify(String(c || '').replace(/\s+county$/i, '')) + 
 
 // Which plans get their own page (Free listings are a directory card and map pin only).
 const pageOf = (plan) => (PLANS[plan] && PLANS[plan].page) || 'none';
-async function ownerPlans(db) {
+export async function ownerPlans(db) {
   const { results } = await db.prepare(`SELECT listing_id, plan, billing, status FROM accounts WHERE listing_id IS NOT NULL AND status!='deleted'`).all();
   const o = {};
   for (const r of results) {
@@ -41,7 +41,7 @@ async function ownerPlans(db) {
   }
   return o;
 }
-const planOf = (l, own) => (l.id in own ? own[l.id] : (PLANS[l.plan] ? l.plan : planKey(l.plan || '')));
+export const planOf = (l, own) => (l.id in own ? own[l.id] : (PLANS[l.plan] ? l.plan : planKey(l.plan || '')));
 
 export function robots() {
   // Search engines may read public pages. AI-training and AI-agent crawlers are asked to stay out (Cloudflare's bot settings block them too).
@@ -55,7 +55,8 @@ export async function sitemap(env) {
   const db = env.DB;
   try { await ensureSlugs(db); } catch {}
   const urls = [[SITE + '/', 'daily', '1.0']];
-  for (const k of Object.keys(STATIC)) urls.push([`${SITE}/${k}`, k === 'events' || k === 'community' || k === 'forums' ? 'daily' : 'weekly', '0.8']);
+  const { STATIC_PAGES } = await import('./pages.js');
+  for (const k of Object.keys(STATIC_PAGES)) { if (k === '/' || /^\/(login|join|search)$/.test(k)) continue; urls.push([SITE + k, /events|community|forums/.test(k) ? 'daily' : 'weekly', '0.8']); }
   const own = await ownerPlans(db);
   const { results: L } = await db.prepare(`SELECT id,slug,plan,county,category,out_of_state,updated_at FROM listings WHERE status='published' AND slug IS NOT NULL LIMIT 20000`).all();
   const counties = new Set(), cats = new Set();

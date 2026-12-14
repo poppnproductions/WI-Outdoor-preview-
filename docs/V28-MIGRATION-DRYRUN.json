@@ -1,0 +1,525 @@
+{
+ "tables": [
+  {
+   "table": "meta",
+   "before": 2,
+   "after": 6,
+   "unchanged": 1,
+   "changedOrMissing": 1,
+   "added": 5
+  },
+  {
+   "table": "listings",
+   "before": 28,
+   "after": 29,
+   "unchanged": 0,
+   "changedOrMissing": 28,
+   "added": 29
+  },
+  {
+   "table": "events",
+   "before": 37,
+   "after": 37,
+   "unchanged": 37,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "sponsors",
+   "before": 0,
+   "after": 1,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 1
+  },
+  {
+   "table": "submissions",
+   "before": 7,
+   "after": 7,
+   "unchanged": 7,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "media",
+   "before": 1,
+   "after": 1,
+   "unchanged": 1,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "bookings",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "invoices",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "settings",
+   "before": 13,
+   "after": 38,
+   "unchanged": 13,
+   "changedOrMissing": 0,
+   "added": 25
+  },
+  {
+   "table": "import_runs",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "ratelimit",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "wall",
+   "before": 2,
+   "after": 2,
+   "unchanged": 2,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "accounts",
+   "before": 8,
+   "after": 8,
+   "unchanged": 8,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "counters",
+   "before": 2,
+   "after": 2,
+   "unchanged": 2,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "ledger",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "giveaways",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "blocklist",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "sessions",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "posts",
+   "before": 2,
+   "after": 2,
+   "unchanged": 2,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "places",
+   "before": 190,
+   "after": 190,
+   "unchanged": 190,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "media_chunks",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "post_comments",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "post_likes",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "favorites",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "reports",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "forum_topics",
+   "before": 29,
+   "after": 29,
+   "unchanged": 29,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "forum_replies",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "notifications",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "audit_log",
+   "before": 0,
+   "after": 1,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 1
+  },
+  {
+   "table": "staff",
+   "before": 3,
+   "after": 3,
+   "unchanged": 3,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "reset_tokens",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "sent_emails",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "trips",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  },
+  {
+   "table": "previews",
+   "before": 0,
+   "after": 0,
+   "unchanged": 0,
+   "changedOrMissing": 0,
+   "added": 0
+  }
+ ],
+ "changedRows": [
+  {
+   "table": "meta",
+   "id": "schema",
+   "diff": [
+    "v: 10 → 15"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-critters",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-716reaper",
+   "diff": [
+    "origin: null → admin",
+    "comp: null → {\"by\":\"owner\",\"start\":\"2026-12-14\",\"unti"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l1",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l2",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l3",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l4",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l5",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l6",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l7",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l8",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l9",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l10",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l11",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l12",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l13",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l14",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l15",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l16",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l17",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l18",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l19",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l20",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l21",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l22",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l23",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l24",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l25",
+   "diff": [
+    "origin: null → admin"
+   ]
+  },
+  {
+   "table": "listings",
+   "id": "wo-l26",
+   "diff": [
+    "origin: null → admin"
+   ]
+  }
+ ],
+ "removedColumns": [],
+ "newTables": [
+  "login_fails",
+  "site_content",
+  "verify_tokens",
+  "moderation",
+  "security_stats",
+  "content_edits",
+  "post_reactions",
+  "post_shares",
+  "follows",
+  "blocks",
+  "mutes",
+  "conversations",
+  "conversation_members",
+  "messages",
+  "biz_messaging",
+  "mod_warnings",
+  "appeals",
+  "listing_aliases",
+  "listing_backups",
+  "badges",
+  "veterans_wall",
+  "campaigns",
+  "outbox",
+  "ai_calls",
+  "ai_drafts",
+  "cms",
+  "cms_versions",
+  "ad_placements",
+  "ad_stats",
+  "products",
+  "merch_requests",
+  "live_channels",
+  "live_streams",
+  "guardian_consents",
+  "kid_submissions",
+  "contests",
+  "contest_entries",
+  "media_library",
+  "agent_actions"
+ ],
+ "seedAdds": []
+}

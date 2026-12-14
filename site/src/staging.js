@@ -7,6 +7,18 @@ const GATE_COOKIE = 'wo_preview';
 
 export function isStaging(env) { return env && env.STAGING === '1'; }
 
+// Staging access codes are stored ONLY as hashes, in the staging database (table staging_config), never in the code
+// or the public repository. If no hash is set, the preview stays locked (fails closed).
+let cfgCache = { at: 0, v: {} };
+export async function stagingSecret(env, k) {
+  if (env[k.toUpperCase()]) return env[k.toUpperCase()];
+  if (!env.DB) return '';
+  if (Date.now() - cfgCache.at > 60000) {
+    try { const { results } = await env.DB.prepare(`SELECT k, v FROM staging_config`).all(); cfgCache = { at: Date.now(), v: Object.fromEntries(results.map((r) => [r.k, r.v])) }; } catch { cfgCache = { at: Date.now(), v: {} }; }
+  }
+  return cfgCache.v[k] || '';
+}
+
 // Every staging response: never indexed.
 export function stagingHeaders(res) {
   const h = new Headers(res.headers);
@@ -16,22 +28,24 @@ export function stagingHeaders(res) {
 
 const gatePage = (msg = '') => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Wisconsin Outdoors V28 preview</title>
 <style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f7f5ef;color:#14201a;display:grid;place-items:center;min-height:100vh;padding:16px}form{background:#fff;border:1px solid #dfe3da;border-radius:14px;padding:24px;max-width:380px;width:100%}h1{font-size:22px;margin:0 0 6px}input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #b8c0b8;border-radius:10px;margin:12px 0}button{width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:10px;background:#e8631c;color:#fff}p{color:#55625a;margin:0}.e{color:#b3261e;margin-top:8px}</style>
-<form method="post" action="/__preview"><h1>Wisconsin Outdoors V28 preview</h1><p>Private test site. Enter the preview access code Claude gave Melissa.</p>
+<form method="post" action="/__preview"><h1>Wisconsin Outdoors V28 preview</h1><p>Private test site. Enter your preview access code.</p>
 <label for="c" style="position:absolute;left:-9999px">Preview access code</label><input id="c" name="code" autocomplete="off" autocapitalize="none" required autofocus>
 <button>Open preview</button>${msg ? `<p class="e" role="alert">${msg}</p>` : ''}</form></html>`, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } });
 
 // Returns a Response when the visitor must see the gate; null when they may continue.
 export async function previewGate(req, env) {
-  if (!isStaging(env) || !env.PREVIEW_GATE_HASH) return null;
+  if (!isStaging(env)) return null;
+  const gateHash = await stagingSecret(env, 'preview_gate_hash');
   const url = new URL(req.url);
+  if (!/^[a-f0-9]{64}$/.test(gateHash)) return url.pathname.startsWith('/api/') ? new Response('{"ok":false,"error":"Preview locked."}', { status: 401, headers: { 'content-type': 'application/json' } }) : gatePage('The preview is locked right now.');
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
-  const want = await sha256hex('wo-cookie:' + env.PREVIEW_GATE_HASH);
+  const want = await sha256hex('wo-cookie:' + gateHash);
   const c = (req.headers.get('cookie') || '').match(new RegExp('(?:^|;\\s*)' + GATE_COOKIE + '=([a-f0-9]{64})'));
   if (c && c[1] === want) return null;
   if (url.pathname === '/__preview' && req.method === 'POST') {
     const f = await req.formData().catch(() => null);
     const code = String((f && f.get('code')) || '').trim().toLowerCase();
-    if (code && (await sha256hex('wo-gate:' + code)) === env.PREVIEW_GATE_HASH) {
+    if (code && (await sha256hex('wo-gate:' + code)) === gateHash) {
       return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': `${GATE_COOKIE}=${want}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' } });
     }
     return gatePage('That code did not match. Check it and try again.');

@@ -11,7 +11,11 @@ import {
   FOUNDING_WHERE, BILLING_STARTS, PLAN_PRICES, planPrice, centralDay, rotationEligible, rotationOrder, turnstileOn, verifyTurnstile, countSecurity,
   decide, recordDecision, isDuplicate, trustLevel, contentProblems,
 } from '../../shared/core.js';
-import { seoPage, sitemap, robots, SEO_PATHS } from './seo.js';
+import { sitemap, robots } from './seo.js';
+import { renderPage } from './pages.js';
+import { adminMount } from './adminmount.js';
+import { makeV28, registerV28Schema, publishedCms, activeAds, publicPlans, agentLog } from './v28.js';
+registerV28Schema();
 import { isStaging, previewGate, stagingHeaders, cloneTick, cloneDone } from './staging.js';
 import { makeSocial, socialTsAction } from './social.js';
 import { makeApp271 } from './app271.js';
@@ -88,12 +92,12 @@ async function handle(req, env, ctx) {
       if (!env.DB) return new Response('Not ready', { status: 503 });
       try { await ensureSchema(env.DB); return await sitemap(env); } catch (e) { console.error('sitemap', e); return new Response('Not ready', { status: 503 }); }
     }
-    // Real page addresses (for Google): /directory, /business/<name>, /events/<id>, /county/<name>-county ...
-    if (SEO_PATHS.test(url.pathname) && req.method === 'GET' && env.DB) {
-      try { await ensureSchema(env.DB); const r = await seoPage(req, env, url); if (r) return r; } catch (e) { console.error('seo page', e); }
+    if (/^\/admin(\/|$)/i.test(url.pathname)) return adminMount(req, env, ctx, url);
+    // V28: every page address (no file extension) gets a real server-rendered page; files come from ASSETS.
+    if (req.method === 'GET' && !/\.[a-z0-9]{2,5}$/i.test(url.pathname) && !url.pathname.startsWith('/api/') && env.DB) {
+      if (/^\/(portal)(\/|$)/i.test(url.pathname)) return Response.redirect(url.origin + '/', 302);
+      try { await ensureSchema(env.DB); return await renderPage(req, env, url); } catch (e) { console.error('page', e); }
     }
-    // Old admin links never show anything.
-    if (/^\/(admin|portal)(\/|$)/i.test(url.pathname)) return Response.redirect(url.origin + '/', 302);
     return env.ASSETS.fetch(req);
   }
 }
@@ -141,9 +145,16 @@ async function api(req, env, url, ctx) {
   const gate = await humanGate(req, env, p, m);
   if (gate) return gate;
   // v27.1 Community Feed, follows and messages (these replace the older post/comment/report routes below).
-  { const sr = await social().route(req, env, p, m, url); if (sr) return sr; }
+  { const sr = await social().route(req, env, p, m, url);
+    if (sr) {
+      // V28 moderation helper: looks at every new post and suggests holds/reviews to the admin (never deletes on its own).
+      if (p === '/api/posts' && m === 'POST' && sr.ok) { try { const j = await sr.clone().json(); if (j && j.id) { const row = await env.DB.prepare(`SELECT body FROM posts WHERE id=?`).bind(j.id).first(); if (row) ctx.waitUntil(agentLog(env, 'post', j.id, row.body)); } } catch {} }
+      return sr;
+    } }
   // v27.1 part 2: catalog, global search, AI helpers, Veterans Wall, advertising campaigns, Featured Partners, badges.
   { const ar = await app271().route(req, env, p, m, url); if (ar) return ar; }
+  // V28: site editor content, ads, Shop, merch, Live Hub, Kids & Families, contests, badges.
+  { const vr = await v28().route(req, env, p, m, url); if (vr) return vr; }
   if (p === '/api/me/privacy' && m === 'PATCH') return mePrivacy(req, env);
   if (p === '/api/content-preview' && m === 'GET') return contentPreview(env, url);
   if (p === '/api/me/verify' && m === 'POST') return sendVerify(req, env);
@@ -254,8 +265,8 @@ async function bootstrap(env) {
       carousel: settings.price_carousel || '', sponsor: settings.price_sponsor || '', fbpost: settings.price_fbpost || '',
       setup: settings.price_setup || '', design: settings.price_design || '',
     },
-    plans: Object.fromEntries(Object.entries(PLANS).filter(([, v]) => v.gallery != null).map(([k, v]) => [k, { name: v.name, cents: v.cents, founder: v.founder || null,
-      photos: v.gallery, gallery: v.gallery, total: v.total, videos: v.videos, products: v.products, links: v.links, page: v.page, style: !!v.style }])),
+    plans: publicPlans(),
+    cms: await publishedCms(db), adSlots: await activeAds(db),
     catalog: catalog(settings),
     activities: ACTIVITIES, tools: TOOLS,
     ai: await aiStatus(env, settings).then((x) => ({ on: x.connected && x.enabled && !x.killed && x.member_helpers })).catch(() => ({ on: false })),
@@ -527,7 +538,7 @@ async function media(req, env, url) {
   if (!/^m_[a-z0-9]{12}$/.test(id) || !env.DB) return new Response('Not found', { status: 404 });
   try {
     await ensureSchema(env.DB);
-    const row = await env.DB.prepare(`SELECT mime, size, kind, chunks FROM media WHERE id=? AND approved=1`).bind(id).first();
+    const row = await env.DB.prepare(`SELECT mime, size, kind, chunks FROM media WHERE id=? AND approved=1 AND COALESCE(private,0)=0`).bind(id).first();
     if (!row) return new Response('Not found', { status: 404 });
     const base = { 'content-type': row.mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', etag: '"' + id + '"', 'accept-ranges': row.kind === 'video' ? 'bytes' : 'none' };
     if (req.headers.get('if-none-match') === base.etag) return new Response(null, { status: 304, headers: base });
@@ -641,7 +652,7 @@ function publicAccount(a) {
     status: a.status, listing_id: a.listing_id, founding: !!a.founding, founding_no: a.founding_no,
     paid_thru: a.billing === 'paid' ? a.paid_thru : null, must_change_password: !!a.pw_temp, limits: planLimits(a.plan),
     billing_open: false, terms_version: a.terms_version || null, email_verified: !!a.email_verified, reviewed: !!(a.reviewed_at || a.email_verified),
-    county: a.county || null, town: a.town || null, state: a.state || null, show_location: !!a.show_location, profile_media_id: a.profile_media_id || null,
+    county: a.county || null, town: a.town || null, state: a.state || null, show_location: !!a.show_location, profile_media_id: a.profile_media_id || null, handle: a.handle || null,
   };
 }
 
@@ -1039,6 +1050,8 @@ let _social = null;
 const social = () => _social || (_social = makeSocial({ currentAccount, sameSite, readJson, limited, shortName, canAct, inList }));
 let _app271 = null;
 const app271 = () => _app271 || (_app271 = makeApp271({ currentAccount, sameSite, readJson, limited }));
+let _v28 = null;
+const v28 = () => _v28 || (_v28 = makeV28({ currentAccount, sameSite, readJson, limited }));
 const shortName = (a) => a.type === 'member' ? String(a.name).split(/\s+/)[0] + (String(a.name).split(/\s+/)[1] ? ' ' + String(a.name).split(/\s+/)[1][0] + '.' : '') : a.name;
 const canAct = (a) => a && a.status === 'active';
 const inList = (ids) => ids.map(() => '?').join(',');

@@ -10,6 +10,9 @@ import { checkAdmin } from './auth.js';
 import { sendResetLink, importAllowedNow, recordImportOutcome } from '../../shared/v271.js';
 import { v271AdminApi, v271Cron } from './v271admin.js';
 import { moderationApi } from './moderation.js';
+import { v28Admin, registerV28Schema } from '../../site/src/v28.js';
+import V28_ADMIN_HTML from './v28admin.html';
+registerV28Schema();
 import { runCountyImport, COUNTIES, LICENSE, OVERPASS_MIRRORS } from './import.js';
 import ADMIN_HTML from './admin.html';
 
@@ -21,7 +24,9 @@ const SEC_HEADERS = {
 export default {
   async fetch(req, env, ctx) {
     globalThis.__woEnv = env;   // so background jobs (monthly invoices) can send owner alerts
-    let who = await checkAdmin(req, env);
+    // V28 staging: the preview's own owner sign-in (set by site/src/adminmount.js after checking the staging owner code).
+    const pre = env.STAGING === '1' && globalThis.__WO_STAGING_WHO && globalThis.__WO_STAGING_WHO.get(req);
+    let who = pre || await checkAdmin(req, env);
     // Staff helpers: signed in with their own email code, and on Melissa's Staff list.
     if (!who.ok && who.signedIn && env.DB) {
       await ensureSchema(env.DB);
@@ -45,6 +50,10 @@ export default {
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return new Response(ADMIN_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', ...SEC_HEADERS,
           'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'" } });
+      }
+      if (url.pathname === '/site-editor') {
+        return new Response(V28_ADMIN_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', ...SEC_HEADERS,
+          'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'" } });
       }
       if (url.pathname.startsWith('/media/')) return media(env, url);
       if (url.pathname.startsWith('/api/')) {
@@ -162,6 +171,7 @@ export const STAFF_PERMS = { listings: 'Edit listings', accounts: 'Help with acc
   giveaways: 'Start giveaways and draw winners (only Melissa can delete a giveaway)', wall: 'Edit the kids wall', sponsors: 'Edit sponsors', events: 'Add and edit events',
   design: 'Change page designs, photos and videos', publish: 'Publish listing changes (without this, their changes are saved as drafts)', plans: 'Change a listing\'s plan',
   content_home: 'Site wording: homepage', content_about: 'Site wording: About page', content_business: 'Site wording: plans, Founding & advertising (not prices or billing)', content_programs: 'Site wording: volunteer, kids, veterans, BuckFever & tools', content_contact: 'Site wording: contact & menu names',
+  content: 'Site editor: save drafts (menu, homepage, pages, Live Hub)',
   messages: 'Open REPORTED private messages (each look is logged). Nobody can read ordinary private messages.' };
 const parsePerms = (t) => { try { const p = JSON.parse(t || '{}'); return p && typeof p === 'object' ? p : {}; } catch { return {}; } };
 const OWNER_ONLY = ['settings', 'staff', 'activity', 'ledger', 'founding', 'automation'];
@@ -172,7 +182,7 @@ export function staffBlock(who, m, seg, raw) {
   let b = {}; try { b = raw ? JSON.parse(raw) : {}; } catch { b = {}; }
   const only = 'Only Melissa can do that.';
   if (OWNER_ONLY.includes(thing)) return only;
-  if (thing === 'v271') return null; // v27.1 part 2: each route checks the staff permission itself (see v271admin.js)
+  if (thing === 'v271' || thing === 'v28') return null; // these check each staff permission themselves // v27.1 part 2: each route checks the staff permission itself (see v271admin.js)
   if (thing === 'moderation') return null; // v27.1: Moderation checks each permission itself (see moderation.js)
   // Giveaways: staff may start one and draw the winner, but only Melissa deletes (even one started by mistake).
   if (thing === 'giveaways') { if (m === 'GET') return P.giveaways ? null : only; if (m === 'DELETE') return 'Only Melissa can delete a giveaway. Ask her if one was started by mistake.'; return P.giveaways ? null : 'Your staff login can\'t run giveaways.'; }
@@ -272,6 +282,7 @@ async function api(req, env, url, adminEmail, who = { role: 'owner', email: admi
 
   { const mr = await moderationApi(req, env, url, who); if (mr) return mr; }
   { const vr = await v271AdminApi(req, env, url, who); if (vr) return vr; }
+  { const v8 = await v28Admin(req, env, url, who); if (v8) return v8; }
   if (p === '/api/whoami') return { ok: true, email: who.email, role: who.role || 'owner', name: who.name || 'Melissa', perms: who.role === 'staff' ? who.perms : null, permNames: STAFF_PERMS, email_on: emailOn(env) };
   // Send an email FROM the Wisconsin Outdoors address (never from anyone's personal email). Logged with who sent it.
   if (p === '/api/email' && m === 'POST') {

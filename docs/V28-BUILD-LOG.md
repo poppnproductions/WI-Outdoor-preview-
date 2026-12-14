@@ -17,7 +17,7 @@
 - Worker `wi-outdoor-preview` (GitHub WI-Outdoor-preview-, auto-build), DB `wo-v27-preview-db` 815d660a.
 - The old V27 test tables were dropped from STAGING only.
 - `site/src/staging.js`:
-  - Preview gate: the code is in the scratchpad gate.txt; only its hash is in wrangler.jsonc.
+  - Preview gate: codes are private (given to Melissa directly); only hashes, stored in the staging database.
   - Exact row-for-row clone from PROD_SRC: SELECT only, run by the cron each minute.
   - Media is copied as hex pieces, then verified.
 - Staging never sends email: core.sendEmail writes to the outbox with status `preview_only`.
@@ -38,3 +38,35 @@
    - events, games, kids, live, shop, admin additions
 4. New tables: products, product_addons, shop lists, ad placements, live channels/streams, agent actions, content versions, guardian submissions, volunteers.
 5. Tests: E2E phone/tablet/desktop; reconciliation report; rollback doc.
+
+## Contract update Dec 14 (sections J–Q), reread in full at 09:05 CT. Now part of the build
+- **J Full-site CMS:**
+  - media library (focal point, crop, alt, credit, rights, variants)
+  - hero manager (schedule, phone/desktop preview)
+  - navigation manager (reorder/rename, validated)
+  - page/section manager (show/hide/schedule)
+  - all managers, plus draft/preview/schedule/publish, revisions, rollback, autosave, role limits, validation
+  - structured data only
+- **K Email:**
+  - Owner alerts go through the Cloudflare send_email binding to the verified wisconsinoutdoors88@gmail.com.
+  - Notification matrix: immediate / digest / off, per event, with staff only when their role permits.
+  - Idempotent queue with retry, delivery status, resend, test button; no secrets in the body.
+  - Arbitrary-recipient email (member password reset) needs a plan/provider: this is a blocked activation.
+- **L:** do not move Cloudflare accounts during V28. Usage alerts dashboard.
+- **M Badges:** issuer, verification level, awarded/expiry, private evidence ref, revocation; protected badges are awarded by admin; badges never grant access.
+- **N Guardian consent:**
+  - Granular deny-by-default permissions, enforced in code.
+  - E-sign or print+upload; private storage (R2; until R2 is on, the upload is a blocked activation and the e-sign record is kept in D1 metadata).
+  - Change/revoke with a removal workflow and audit.
+- **O Face blur:** multi-region select, strength control, preview, confirmation, EXIF strip; original private, only the derivative public.
+- **P Contest integrity:**
+  - Originals + SHA-256 hash, private metadata, edit declaration, review flags, appeals.
+  - Educational B&C / P&Y scoring page ("estimate only"); official scores need a certified score sheet.
+- **Q:** the acceptance tests above.
+
+## Dec 14, 2026, late morning: V28 build complete locally
+- All views, server routes, site editor, ads, Shop, Kids & Families, contests, badges, Live Hub, alerts, PDFs, PWA, staging admin at /admin.
+- Tests: 574/574 unit; 186 page views on phone/tablet/desktop with 0 problems; 20/20 browser flows; zero-loss migration dry run.
+- Preview access and admin codes rotated to long random codes. Only their hashes are kept, in staging D1 table staging_config. No codes or hashes are in the repo.
+- The push to GitHub WI-Outdoor-preview- (a PUBLIC repo) was stopped by an automatic safety check (sensitive information). Waiting for Melissa: make the repo private, then ask again to push.
+- Reports: docs/V28-RELEASE-REPORT.md, V28-RECONCILIATION.md, V28-ROLLBACK.md, V28-GAP-REVIEW.md (all also in Drive → Website Code).
