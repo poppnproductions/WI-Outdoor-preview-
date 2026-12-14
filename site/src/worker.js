@@ -14,7 +14,7 @@ import {
 import { sitemap, robots } from './seo.js';
 import { renderPage } from './pages.js';
 import { adminMount } from './adminmount.js';
-import { makeV28, registerV28Schema, publishedCms, activeAds, publicPlans, agentLog } from './v28.js';
+import { makeV28, registerV28Schema, publishedCms, activeAds, publicPlans, agentLog, carryOverLiveContent } from './v28.js';
 registerV28Schema();
 import { isStaging, previewGate, stagingHeaders, cloneTick, cloneDone } from './staging.js';
 import { makeSocial, socialTsAction } from './social.js';
@@ -96,7 +96,7 @@ async function handle(req, env, ctx) {
     // V28: every page address (no file extension) gets a real server-rendered page; files come from ASSETS.
     if (req.method === 'GET' && !/\.[a-z0-9]{2,5}$/i.test(url.pathname) && !url.pathname.startsWith('/api/') && env.DB) {
       if (/^\/(portal)(\/|$)/i.test(url.pathname)) return Response.redirect(url.origin + '/', 302);
-      try { await ensureSchema(env.DB); return await renderPage(req, env, url); } catch (e) { console.error('page', e); }
+      try { await ensureSchema(env.DB); await carryOverLiveContent(env); return await renderPage(req, env, url); } catch (e) { console.error('page', e); }
     }
     return env.ASSETS.fetch(req);
   }

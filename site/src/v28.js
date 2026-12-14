@@ -668,3 +668,66 @@ export async function v28Admin(req, env, url, who) {
 }
 const VIDEO_OK = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|facebook\.com|fb\.watch)$/i;
 export function safeVideo(u) { try { const x = new URL(String(u || '')); return x.protocol === 'https:' && VIDEO_OK.test(x.hostname) ? x.href : null; } catch { return null; } }
+
+// ---------- one-time carry-over of content that the old live page kept inside its own code (not in the database) ----------
+// The V25 live site showed Critters' and 716 Reaper Lures' logos, photos, sections and questions from inside index.html.
+// V28 moves them into the database once, so they are real, editable records. It only FILLS EMPTY fields; it never overwrites.
+const LIVE_CONTENT = {
+  'wo-critters': {
+    logo: 'critters-logo', hero: 'critters-hero',
+    photos: [['critters-1', 'Indoor 3D archery range'], ['critters-2', 'Outdoor 3D archery range'], ['critters-3', 'Bow wall: Mathews, PSE, Mission'], ['critters-4', '17,000 sq. ft. showroom'], ['critters-5', 'The store and outdoor range'], ['critters-6', 'Fishing gear & tackle'], ['critters-7', 'Marine electronics sales & installs']],
+    tagline: "Wisconsin's largest indoor archery range · Archery, fishing & marine pro shop", address: '700 W. Main St., Winneconne, WI 54986', website: 'https://critterssports.com/', links: ['https://critterssports.goeyello.com/'],
+    services: [['Archery ranges', "Wisconsin's largest indoor archery range, plus an outdoor 3D archery range. Come shoot year-round, rain, snow or shine."],
+      ['Archery pro shop', 'A complete sales and service archery pro shop with factory-trained service for any bow, crossbow or accessory: bow and crossbow service, custom string and cable sets, tune-ups, custom-cut and fletched arrows. Brands like Mathews, PSE, Mission and TenPoint.'],
+      ['Fishing & live bait', 'Gear, advice and live bait (crawlers, leeches, wax worms, minnows) for the Wolf River walleye and white bass runs and Lake Winneconne. Shimano, Rapala, Abu Garcia.'],
+      ['Marine electronics', 'Sales, installation and repair in an on-site service facility. Authorized Minn Kota service center; Humminbird and Lowrance.'],
+      ['Hunting', 'Everything for deer and turkey season: trail cams, food plots, camo, scent control and targets.']],
+    faq: [['Do you have an archery range?', "Yes. Wisconsin's largest indoor archery range, plus an outdoor 3D range."], ['Can I buy online?', 'Yes, through the Critters online shop.'], ['Is there food?', 'Woodeyes Bar and Grill is right there.']],
+    about: "In Winneconne, the White Bass Capital of the World, right on the Wolf River. Critters has a 17,000 sq. ft. showroom of hunting and fishing gear, Wisconsin's largest indoor archery range, an outdoor 3D archery range, a full archery pro shop, marine electronics service, and Woodeyes Bar and Grill on site.",
+  },
+  'wo-716reaper': {
+    logo: '716reaper-logo', hero: '716reaper-hero',
+    photos: [['716reaper-1', 'Underspin jig heads with willow blades'], ['716reaper-2', 'Handcrafted soft baits, swimbaits and stick baits'], ['716reaper-3', 'Ribbed paddle-tail swimbaits'], ['716reaper-4', 'Reaper Lures display in a tackle shop'], ['716reaper-5', 'Custom painted Chameleon jig heads'], ['716reaper-6', 'Painted jig heads'], ['716reaper-7', 'Shiner jig head packs'], ['716reaper-8', '716 Reaper Lures logo']],
+    tagline: 'Handcrafted soft baits, lures & jig heads', website: 'https://716reaperlures.com', facebook: 'https://www.facebook.com/share/1EshPubH4M/', links: ['https://716reaperlures.etsy.com'],
+    services: [['Jig heads', 'Hand-painted jig heads in custom colors, from 1/16 oz to 1 oz: shiner heads, Chameleon heads, underspins with willow blades, ball heads and custom color orders.'],
+      ['Soft baits', 'Handcrafted soft plastics with glitter and flake in colors for walleye, bass and panfish: paddle-tail and ribbed swimbaits, stick baits, minnow and split-tail baits.']],
+    faq: [['How do I order?', 'Order on Etsy or message 716 Reaper Lures on Facebook.'], ['Do you do custom colors?', 'Yes, custom jig head orders are welcome.'], ['Do you ship to Wisconsin?', 'Yes.']],
+    about: 'Homemade soft baits and jig heads, poured and painted by hand. Swimbaits, paddle tails, stick baits, underspins and custom-painted jig heads in colors that catch fish. Sold online and in tackle shops.',
+  },
+};
+let carried = false;
+export async function carryOverLiveContent(env) {
+  if (carried || !env.ASSETS || !env.DB) return; carried = true;
+  const db = env.DB;
+  try {
+    const done = await db.prepare(`SELECT v FROM meta WHERE k='v28_live_content'`).first();
+    if (done) return;
+    const n = nowIso(), empty = (v) => v == null || v === '' || v === '[]' || v === '{}';
+    for (const [lid, c] of Object.entries(LIVE_CONTENT)) {
+      const l = await db.prepare(`SELECT * FROM listings WHERE id=?`).bind(lid).first(); if (!l) continue;
+      const put = async (name, alt) => {
+        const id = 'm_' + (name.replace(/[^a-z0-9]/g, '') + 'livecontent').slice(0, 12);
+        const ex = await db.prepare(`SELECT id FROM media WHERE id=?`).bind(id).first();
+        if (!ex) {
+          const r = await env.ASSETS.fetch(new Request('https://assets.local/img/biz/' + name + '.jpg'));
+          if (!r.ok) return null;
+          const buf = await r.arrayBuffer();
+          await db.prepare(`INSERT INTO media (id,mime,bytes,size,approved,submission_ref,created_at,kind,sha256) VALUES (?,?,?,?,1,?,?,'image',?)`).bind(id, 'image/jpeg', buf, buf.byteLength, 'listing:' + lid, n, await sha256hex(buf)).run();
+          await db.prepare(`INSERT OR IGNORE INTO media_library (media_id,title,alt,caption,credit,rights,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`).bind(id, alt, alt, alt, l.name, 'From the business listing on the live site', 'carry-over', n, n).run();
+        }
+        return id;
+      };
+      const logo = await put(c.logo, l.name + ' logo'), hero = await put(c.hero, l.name);
+      const gal = []; for (const [f, cap] of c.photos) { const id = await put(f, cap); if (id) gal.push(id); }
+      const sets = [], vals = [];
+      const fill = (col, v) => { if (v != null && empty(l[col])) { sets.push(col + '=?'); vals.push(v); } };
+      fill('logo_media_id', logo); fill('image_media_id', hero); fill('gallery', JSON.stringify(gal));
+      fill('tagline', c.tagline); fill('address', c.address); fill('website', c.website); fill('facebook', c.facebook); fill('links', JSON.stringify(c.links || []));
+      fill('services', JSON.stringify(c.services.map(([title, text]) => ({ title, text })))); fill('faq', JSON.stringify(c.faq.map(([q, a]) => ({ q, a }))));
+      fill('description', c.about);
+      if (sets.length) await db.prepare(`UPDATE listings SET ${sets.join(', ')} WHERE id=?`).bind(...vals, lid).run();
+      await db.prepare(`INSERT INTO audit_log (who,action,target,detail,created_at) VALUES ('system','V28 carried over live-page content',?,?,?)`).bind(lid, 'filled: ' + sets.map((s) => s.split('=')[0]).join(', '), n).run();
+    }
+    await db.prepare(`INSERT OR REPLACE INTO meta (k,v) VALUES ('v28_live_content',?)`).bind(n).run();
+  } catch (e) { carried = false; console.error('carry-over', e); }
+}
