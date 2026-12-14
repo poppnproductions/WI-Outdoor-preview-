@@ -1,7 +1,7 @@
 // V28 STAGING PREVIEW (Worker wi-outdoor-preview). Separate Worker and separate staging database.
 // It never writes to wisconsin-outdoors.com or the live database.
-// PROD_SRC is a TEMPORARY read-only source for the one-time safe copy: the code only runs SELECT on it,
-// and this binding is removed from this file as soon as the copy is verified.
+// The one-time read-only production copy finished and was verified on Dec 14, 2026 02:48 UTC (meta.clone_report).
+// The temporary PROD_SRC binding has been removed: this Worker can no longer read or touch production at all.
 {
   "name": "wi-outdoor-preview",
   "main": "site/src/worker.js",
@@ -15,10 +15,8 @@
     "run_worker_first": true
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "wo-v27-preview-db", "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf" },
-    { "binding": "PROD_SRC", "database_name": "wisconsin-outdoors-test-db", "database_id": "635cbbbd-77b6-49ba-b7aa-620933bba52d" }
+    { "binding": "DB", "database_name": "wo-v27-preview-db", "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf" }
   ],
-  "triggers": { "crons": ["* * * * *"] },
   "vars": {
     "STAGING": "1",
     "PREVIEW_GATE_HASH": "58c4f4101ed5cf081ba4aa90f2923091ebffe6ba792c4167cbc8a01e117b2968",
