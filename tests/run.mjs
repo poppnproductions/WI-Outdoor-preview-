@@ -10,7 +10,7 @@ const root = path.resolve(here, '..');
 const tmp = path.join(here, '.tmp');
 fs.rmSync(tmp, { recursive: true, force: true });
 for (const d of ['shared', 'site/src', 'admin/src']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
-for (const f of ['shared/core.js', 'site/src/worker.js', 'site/src/seo.js', 'site/src/social.js', 'admin/src/auth.js', 'admin/src/import.js', 'admin/src/moderation.js']) fs.copyFileSync(path.join(root, f), path.join(tmp, f));
+for (const f of ['shared/core.js', 'shared/v271.js', 'site/src/worker.js', 'site/src/seo.js', 'site/src/social.js', 'site/src/app271.js', 'admin/src/auth.js', 'admin/src/import.js', 'admin/src/moderation.js', 'admin/src/v271admin.js']) fs.copyFileSync(path.join(root, f), path.join(tmp, f));
 const adminSrc = fs.readFileSync(path.join(root, 'admin/src/worker.js'), 'utf8')
   .replace("import ADMIN_HTML from './admin.html';", 'const ADMIN_HTML = ' + JSON.stringify(fs.readFileSync(path.join(root, 'admin/src/admin.html'), 'utf8')) + ';');
 fs.writeFileSync(path.join(tmp, 'admin/src/worker.js'), adminSrc);
@@ -331,13 +331,12 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   ({ j } = await A(`/api/accounts/${reap.id}/founding`, { method: 'POST', body: { on: true } }));
   ok(!j.ok && /Wisconsin/.test(j.error), 'Out-of-state can never take a Founding Partner spot');
 
-  // reset password -> temp works once, must change
+  // v27.1 (20.A.7): the admin's "Send password reset" emails the same one-time link. No temporary password is made or shown.
   ({ j } = await A(`/api/accounts/${lake.id}/reset_password`, { method: 'POST', body: {} }));
-  const temp = j.temp;
+  ok(!j.temp && !JSON.stringify(j).match(/temp/i), 'Admin password reset never makes or shows a password');
+  ok(j.ok === false && /not set up yet|could not be sent/.test(j.error), 'Admin reset says honestly when email is not set up, and changes nothing');
   r = await SR('/api/me', {}, bizCookie);
-  ok(r.j.account === null, 'Resetting a password logs them out everywhere');
-  r = await SR('/api/login', { method: 'POST', body: { email: 'lake@example.com', password: temp } });
-  ok(r.j.ok && r.j.account.must_change_password, 'Temporary password works and asks them to pick a new one');
+  ok(r.j.account && r.j.account.number, 'A failed admin reset does not log the member out');
 
   // v26: with Approval Automation OFF (the default) every member post waits for a person; admin can approve, take down, suspend, ban
   const approveAll = async () => { const q = (await A('/api/approvals')).j; for (const it of q.items) if (['post', 'comment', 'topic', 'reply'].includes(it.type)) await A(`/api/approvals/${it.type}/${it.id}`, { method: 'PATCH', body: { action: 'approve' } }); return q.items.length; };
@@ -612,12 +611,24 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
     const acct = await DB.prepare(`SELECT email FROM accounts WHERE email IS NOT NULL AND status='active' AND pw_hash IS NOT NULL LIMIT 1`).first();
     await rq('/api/password/forgot', { email: acct.email });
     const mail = sent.find((m) => m.to[0] === acct.email);
-    ok(mail && /#reset-[a-z0-9]{32}/.test(mail.text) && /wisconsin-outdoors\.com/.test(mail.from), 'Reset email is sent from the Wisconsin Outdoors address with a one-time link');
-    const tok = /#reset-([a-z0-9]{32})/.exec(mail.text)[1];
-    const r1 = await rq('/api/password/reset', { token: tok, password: 'BrandNewPass9' });
-    const r2b = await rq('/api/password/reset', { token: tok, password: 'AnotherPass9' });
+    ok(mail && /\/reset\?t=[a-z0-9]{40}/.test(mail.text) && /wisconsin-outdoors\.com/.test(mail.from), 'Reset email links to the dedicated Set New Password page (one-time link)');
+    const tok = /\/reset\?t=([a-z0-9]{40})/.exec(mail.text)[1];
+    const chk = await rq('/api/password/reset', { token: tok, check: true });
+    ok(chk.ok, 'The reset page can check the link before showing the form');
+    const mm = await rq('/api/password/reset', { token: tok, password: 'BrandNewPass9', confirm: 'Different9' });
+    ok(!mm.ok && /match/.test(mm.error), 'Set New Password rejects passwords that do not match');
+    const r1 = await rq('/api/password/reset', { token: tok, password: 'BrandNewPass9', confirm: 'BrandNewPass9' });
+    const r2b = await rq('/api/password/reset', { token: tok, password: 'AnotherPass9', confirm: 'AnotherPass9' });
     const li = await rq('/api/login', { email: acct.email, password: 'BrandNewPass9' });
-    ok(r1.ok && !r2b.ok && li.ok, 'Reset link works once, then the new password logs in');
+    ok(r1.ok && /Log in/.test(r1.message) && !r2b.ok && /already used/.test(r2b.error) && li.ok, 'Reset link works once (reuse refused), then the new password logs in');
+    await rq('/api/password/forgot', { email: acct.email });
+    const m2 = sent.filter((m) => m.to[0] === acct.email).pop(); const tok2 = /\/reset\?t=([a-z0-9]{40})/.exec(m2.text)[1];
+    await DB.prepare(`UPDATE reset_tokens SET expires=? WHERE used=0`).bind(new Date(Date.now() - 1000).toISOString()).run();
+    const ex = await rq('/api/password/reset', { token: tok2, password: 'Expired999', confirm: 'Expired999' });
+    ok(!ex.ok && ex.expired, 'An expired reset link is refused');
+    const aud = await DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'password%'`).first();
+    const rawTok = await DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE detail LIKE ?`).bind('%' + tok + '%').first();
+    ok(aud.n >= 2 && rawTok.n === 0, 'Reset requests and changes are in the Activity log, never the token itself');
     globalThis.fetch = rf;
   }
   {
@@ -1518,6 +1529,139 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   ok(q1 === 200 && q2 === 200 && q3 === 429, '21.M: each account has a daily photo allowance');
   ok((await T('/api/upload', { method: 'POST', raw: true, body: new TextEncoder().encode('<svg onload=alert(1)>'), type: 'image/svg+xml' }, ann.cookie)).s === 415, '21.M: only real JPG/PNG/WebP photos are accepted');
   await DB.prepare(`DELETE FROM settings WHERE k='photo_quota_day'`).run();
+}
+
+// ---------- v27.1 part 2 (Dec 13, 2026): Sections 14-21 that were still missing ----------
+{
+  const T = async (p, opt = {}, cookie = '', e = env) => { const r = await site.fetch(req(p, { ...opt, headers: { ...(cookie ? { cookie } : {}), ...(opt.headers || {}) } }), e, ctx);
+    let j = null; try { j = await r.clone().json(); } catch {} return { s: r.status, j, cookie: (r.headers.get('set-cookie') || '').split(';')[0] }; };
+  // prices (21.B)
+  const cat = (await T('/api/catalog')).j;
+  const P = Object.fromEntries(cat.plans.map((x) => [x.key, x]));
+  ok(P.creator.cents === 800 && P.creator.founder === 500 && P.podcast.cents === 800 && P.podcast.founder === 500, 'v27.1: Creator/Podcast Basic is $5 founding, $8 regular');
+  ok(P.creator_plus.cents === 1800 && P.creator_plus.founder === 1200 && P.podcast_plus.cents === 1800 && P.podcast_plus.founder === 1200, 'v27.1: Creator/Podcast Plus is $12 founding, $18 regular');
+  ok(P.oos_starter.cents === 1800 && P.oos_starter.year === 18000 && P.oos_growth.cents === 5000 && P.oos_growth.year === 50000, 'v27.1: out-of-state $18/$180 and $50/$500');
+  ok(P.starter.cents === 900 && P.starter.founder === 500 && P.growth.cents === 2500 && P.growth.founder === 1500 && P.free.cents === 0, 'v27.1: Wisconsin Starter $5/$9 and Growth $15/$25 unchanged');
+  ok(P.creator.limits.links === 1 && P.creator.limits.videos === 0 && P.creator_plus.limits.links === 7 && P.creator_plus.limits.videos === 1 && P.creator_plus.limits.total === 5, 'v27.1: creator limits shown match the enforced limits');
+  const boot = (await T('/api/bootstrap?' + Date.now() + 'p2')).j;
+  ok(boot.catalog && boot.catalog.plans.find((x) => x.key === 'creator').cents === 800 && boot.plans.creator.cents === 800, 'v27.1: the homepage data uses the same one price list');
+  ok(!boot.catalog.addons.find((a) => a.key === 'video').available && boot.catalog.video_showcase.on === false, 'v27.1: Video Showcase stays "coming soon" until the owner turns it on');
+  // owner can change a price (typed confirmation), staff cannot; new orders only
+  let x = (await A('/api/v271/catalog', { method: 'PATCH', body: { plans: { creator: { cents: 900 } } } })).j;
+  ok(!x.ok && /CHANGE PRICES/.test(x.error), 'v27.1: changing prices needs a typed confirmation');
+  x = (await A('/api/v271/catalog', { method: 'PATCH', body: { plans: { creator: { cents: 900 } }, typed: 'CHANGE PRICES' } })).j;
+  ok(x.ok && (await T('/api/catalog')).j.plans.find((p) => p.key === 'creator').cents === 900, 'v27.1: an owner price change shows everywhere at once');
+  await A('/api/v271/catalog', { method: 'PATCH', body: { plans: { creator: { cents: 800 } }, typed: 'CHANGE PRICES' } });
+  ok((await DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'changed prices%'`).first()).n >= 2, 'v27.1: price changes are in the Activity log');
+  // Popp'N Productions seeded claim test (18.G)
+  const pn = await DB.prepare(`SELECT * FROM listings WHERE id='wo-poppn'`).first();
+  ok(pn && pn.claimed === 0 && pn.plan === 'growth' && pn.town === 'Oshkosh' && !pn.address && pn.website === 'https://poppnproductions.com' && !pn.owner_email, "v27.1: Popp'N Productions is seeded complete, Unclaimed, Oshkosh only, no owner attached");
+  ok(!(await DB.prepare(`SELECT 1 FROM accounts WHERE listing_id='wo-poppn'`).first()), "v27.1: Popp'N is not a paid Founding spot and has no account until claimed");
+  const pnb = boot.listings.find((l) => l.id === 'wo-poppn');
+  ok(pnb && pnb.page === 'site' && !pnb.claimed, "v27.1: Popp'N shows its full Growth page publicly with Claim this listing");
+  // search (19.3)
+  const sr = (await T('/api/search?q=popp')).j;
+  ok(sr.ok && sr.groups.find((g) => g.key === 'businesses').items.some((i) => /Popp/.test(i.title)), 'v27.1: global search finds businesses');
+  const sr2 = (await T('/api/search?q=winnebago')).j;
+  ok(sr2.groups.find((g) => g.key === 'counties').items.length === 1 && sr2.groups.length === 8, 'v27.1: search returns grouped results (counties, places, events, posts, tools...)');
+  ok((await T('/api/search?q=fish')).j.groups.find((g) => g.key === 'activities').items.length >= 1, 'v27.1: search finds activities');
+  // Critters merge (20.B)
+  const n0 = new Date().toISOString();
+  await DB.prepare(`INSERT INTO listings (id,name,category,town,county,address,lat,lon,phone,source,source_ref,status,claimed,plan,created_at,updated_at) VALUES ('osm-n999','Critters Wolf River Sports','Bait & tackle','Winneconne','Winnebago','700 W Main St',44.1107,-88.7212,'(920) 582-0471','osm','node/999','published',0,'free',?,?)`).bind(n0, n0).run();
+  const mem = await DB.prepare(`SELECT id FROM accounts WHERE pw_hash IS NOT NULL LIMIT 1`).first();
+  await DB.prepare(`INSERT OR IGNORE INTO favorites (account_id,object_type,object_id,created_at) VALUES (?,?,?,?)`).bind(mem.id, 'business', 'osm-n999', n0).run();
+  await DB.prepare(`DELETE FROM meta WHERE k IN ('schema','v271_critters_merge')`).run(); core.resetSchemaFlag(); await core.ensureSchema(DB);
+  const dupRow = await DB.prepare(`SELECT status, merged_into FROM listings WHERE id='osm-n999'`).first();
+  ok(dupRow.status === 'merged' && dupRow.merged_into === 'wo-critters', 'v27.1: the duplicate Critters record is merged into the real one (not deleted)');
+  ok((await DB.prepare(`SELECT COUNT(*) AS n FROM listing_backups WHERE listing_id='osm-n999'`).first()).n === 1 && (await DB.prepare(`SELECT new_id FROM listing_aliases WHERE old_id='osm-n999'`).first()).new_id === 'wo-critters', 'v27.1: the merge keeps a backup and an alias so old links still work');
+  ok(!!(await DB.prepare(`SELECT 1 FROM favorites WHERE object_id='wo-critters' AND account_id=?`).bind(mem.id).first()), 'v27.1: saves on the duplicate move to the real Critters record');
+  const crit = (await T('/api/bootstrap?' + Date.now() + 'c')).j.listings.filter((l) => /critters/i.test(l.name));
+  if (crit.length !== 1) console.log('critters seen', crit.map((c) => c.id + ' ' + c.name + ' ' + c.claimed));
+  ok(crit.filter((l) => /critters wolf river/i.test(l.name)).length === 1 && crit[0].id === 'wo-critters', 'v27.1: Critters appears once and stays claimable');
+  ok((await T('/api/alias/osm-n999')).j.to === 'wo-critters', 'v27.1: the old Critters address points to the real record');
+  // importer never recreates a merged record and never matches on name alone
+  const v271 = await import(path.join(tmp, 'shared/v271.js'));
+  ok(!v271.sameBusiness({ name: 'Bait Shop' }, { name: 'Bait Shop', lat: 46, lon: -89 }).match && v271.sameBusiness({ name: 'Joe\'s Bait', phone: '920-555-1111' }, { name: 'Joes Bait', phone: '(920) 555-1111' }).match, 'v27.1: duplicate check never uses the name alone');
+  // 716 sponsor (20.G)
+  const sp = await DB.prepare(`SELECT * FROM sponsors WHERE id='sp-716reaper'`).first();
+  ok(sp && sp.tier === 'Community Sponsor' && /125/.test(sp.private_notes), '716 Reaper Lures is a Community Sponsor with the $125 contribution kept private');
+  ok(!(await T('/api/bootstrap?' + Date.now() + 's')).j.sponsors.some((s) => s.private_notes), '716 contribution amount never reaches the public site');
+  // campaigns (16, 17)
+  x = (await T('/api/campaigns', { method: 'POST', body: { placement: 'county', advertiser: 'Lake Bait', contact_name: 'Pat', email: 'pat@example.com', county: 'Vilas', platforms: ['Instagram'], rights: true } })).j;
+  ok(x.ok && /Nothing is charged/.test(x.message), 'v27.1: an ad request is saved and nothing is charged');
+  const cp = await DB.prepare(`SELECT * FROM campaigns WHERE advertiser='Lake Bait'`).first();
+  ok(cp.status === 'submitted' && cp.price_text === '$5 per month' && JSON.parse(cp.platforms)[0] === 'Instagram' && JSON.parse(cp.license).rights, 'v27.1: the request keeps the shown price, chosen platforms and permission record');
+  ok(!(await T('/api/campaigns', { method: 'POST', body: { placement: 'county', advertiser: 'X', contact_name: 'Y', email: 'y@example.com' } })).j.ok, 'v27.1: ad requests need the rights confirmation');
+  ok(!(await T('/api/campaigns', { method: 'POST', body: { placement: 'video', advertiser: 'X', contact_name: 'Y', email: 'y@example.com', rights: true } })).j.ok, 'v27.1: coming-later placements cannot be requested');
+  ok(!(await T('/api/campaigns', { method: 'POST', body: { placement: 'feedpost', advertiser: 'X', contact_name: 'Y', email: 'y@example.com', rights: true, video_url: 'https://evil.example/v.mp4' } })).j.ok, 'v27.1: only YouTube/Vimeo/Facebook video links');
+  ok((await T('/api/featured')).j.items.length === 0, 'v27.1: a request is never published automatically');
+  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  x = (await A('/api/v271/campaigns/' + cp.id, { method: 'PATCH', body: { status: 'live', starts: today, ends: later } })).j;
+  ok(!x.ok && /paid/.test(x.error), 'v27.1: a campaign cannot go live before it is paid or comped');
+  x = (await A('/api/v271/campaigns/' + cp.id, { method: 'PATCH', body: { status: 'live', starts: today, ends: later, invoice_status: 'paid' } })).j;
+  ok(x.ok && (await T('/api/featured')).j.items.some((i) => i.advertiser === 'Lake Bait' && i.sponsored), 'v27.1: once approved and paid it shows on Featured Partners, labeled Sponsored');
+  await T('/api/campaigns', { method: 'POST', body: { placement: 'county', advertiser: 'Other Bait', contact_name: 'Q', email: 'q@example.com', county: 'Vilas', rights: true } });
+  const c2 = await DB.prepare(`SELECT id FROM campaigns WHERE advertiser='Other Bait'`).first();
+  x = (await A('/api/v271/campaigns/' + c2.id, { method: 'PATCH', body: { status: 'scheduled', starts: today, ends: later, invoice_status: 'paid' } })).j;
+  ok(!x.ok && /overlap/.test(x.error), 'v27.1: two ads cannot hold the same county spot on the same dates');
+  await DB.prepare(`UPDATE campaigns SET ends=? WHERE id=?`).bind('2020-01-01', cp.id).run();
+  await (await import(path.join(tmp, 'admin/src/v271admin.js'))).v271Cron({ ...env });
+  ok((await DB.prepare(`SELECT status FROM campaigns WHERE id=?`).bind(cp.id).first()).status === 'expired' && (await T('/api/featured')).j.items.length === 0, 'v27.1: an ended ad leaves the public spots automatically and its record is kept');
+  // Veterans Wall (21.N.7)
+  ok(!(await T('/api/veterans', { method: 'POST', body: { kind: 'living', display_name: 'Sgt. Dan', submitter_name: 'Dan', submitter_email: 'dan@example.com' } })).j.ok, 'v27.1: a living veteran must consent');
+  ok(!(await T('/api/veterans', { method: 'POST', body: { kind: 'living', display_name: 'Sgt. Dan', consent: true, submitter_name: 'Dan', submitter_email: 'dan@example.com', tribute: 'DD-214 attached' } })).j.ok, 'v27.1: no DD-214s or service numbers');
+  ok((await T('/api/veterans', { method: 'POST', body: { kind: 'living', display_name: 'Sgt. Dan', branch: 'Army', consent: true, submitter_name: 'Dan', submitter_email: 'dan@example.com' } })).j.ok && (await T('/api/veterans')).j.items.length === 0, 'v27.1: Veterans Wall entries wait for review');
+  const vw = await DB.prepare(`SELECT id FROM veterans_wall LIMIT 1`).first();
+  await A('/api/v271/veterans/' + vw.id, { method: 'PATCH', body: { status: 'published' } });
+  ok((await T('/api/veterans')).j.items[0].display_name === 'Sgt. Dan' && !(await T('/api/veterans')).j.items[0].submitter_email, 'v27.1: approved entries show name and branch only (no submitter details)');
+  // badges
+  const acct = await DB.prepare(`SELECT id, number FROM accounts WHERE pw_hash IS NOT NULL AND status='active' LIMIT 1`).first();
+  await DB.prepare(`INSERT INTO badges (id,account_id,kind,status,verified,created_at) VALUES ('bg-t1',?, 'veteran','active',0,?)`).bind(acct.id, n0).run();
+  const bd = (await T('/api/badges?ids=' + acct.id)).j.badges[acct.id];
+  ok(bd && bd.some((b) => /self-identified/.test(b.label)), 'v27.1: an unverified Veteran badge says "self-identified"');
+  ok(!(await A('/api/v271/badges', { method: 'POST', body: { kind: 'founding', account: acct.number } })).j.ok, 'v27.1: Founding badges cannot be handed out by hand (they come from paid plans)');
+  // AI: no provider connected -> plain fallback that still uses only our data; kill switch
+  x = (await T('/api/ai/ask', { method: 'POST', body: { q: 'bait shop in Winneconne' } })).j;
+  ok(x.ok && x.mode === 'plain' && Array.isArray(x.items) && /official|DNR/.test(x.answer + x.disclaimer), 'v27.1: trip helper works without an AI provider, using only site data');
+  const envAI = { ...env, AI: { run: async () => ({ response: 'Try Critters Wolf River Sports [1]. Check DNR rules first.' }) } };
+  x = (await T('/api/ai/ask', { method: 'POST', body: { q: 'bait shop in Winneconne' } }, '', envAI)).j;
+  ok(x.ok && x.mode === 'ai' && /Critters/.test(x.answer), 'v27.1: with an AI provider connected, the helper answers from the listed items');
+  ok((await DB.prepare(`SELECT COUNT(*) AS n FROM ai_calls WHERE helper='trip' AND ok=1`).first()).n >= 1, 'v27.1: every AI call is logged');
+  await A('/api/v271/ai', { method: 'PATCH', body: { ai_kill: true } });
+  x = (await T('/api/ai/ask', { method: 'POST', body: { q: 'bait shop in Winneconne' } }, '', envAI)).j;
+  ok(x.mode === 'plain', 'v27.1: the owner kill switch stops every AI call at once');
+  await A('/api/v271/ai', { method: 'PATCH', body: { ai_kill: false } });
+  x = (await A('/api/v271/ai/run', { method: 'POST', body: { helper: 'seo' } })).j;
+  const dr = await DB.prepare(`SELECT * FROM ai_drafts WHERE helper='seo' LIMIT 1`).first();
+  ok(x.ok && dr && dr.status === 'waiting', 'v27.1: SEO helper only drafts; nothing changes until a person approves');
+  const before = await DB.prepare(`SELECT seo_title FROM listings WHERE id=?`).bind(dr.object_id).first();
+  await A('/api/v271/ai/drafts/' + dr.id, { method: 'PATCH', body: { decision: 'approve' } });
+  const afterL = await DB.prepare(`SELECT seo_title FROM listings WHERE id=?`).bind(dr.object_id).first();
+  ok(!before.seo_title && afterL.seo_title, 'v27.1: approving an SEO draft applies it');
+  ok(!/openai|anthropic|chatgpt|claude|copilot|gemini|gpt-4/i.test(fs.readFileSync(path.join(root, 'shared/v271.js'), 'utf8') + fs.readFileSync(path.join(root, 'site/src/app271.js'), 'utf8') + fs.readFileSync(path.join(root, 'admin/src/v271admin.js'), 'utf8')), 'v27.1: no AI vendor names in the code (provider-neutral)');
+  // health, inbox, outbox
+  const h = (await A('/api/v271/health')).j;
+  ok(h.ok && ['database', 'email', 'reset', 'storage', 'importer', 'maps', 'jobs', 'ai'].every((k) => h.items.some((i) => i.key === k)), 'v27.1: System Health covers email, reset, database, storage, importer, maps, jobs and AI');
+  await DB.prepare(`INSERT INTO submissions (ref,kind,data,status,created_at) VALUES ('WO-TG1','feedback',?, 'new', ?)`).bind(JSON.stringify({ message: 'Partner with Tourist Grove directory', email: 'sales@touristgrove.example' }), n0).run();
+  await DB.prepare(`DELETE FROM meta WHERE k='schema'`).run(); core.resetSchemaFlag(); await core.ensureSchema(DB);
+  ok((await DB.prepare(`SELECT status, flag FROM submissions WHERE ref='WO-TG1'`).first()).flag === 'suspicious', 'v27.1 (21.D): the Tourist Grove message is marked Suspicious/Spam');
+  const ib = await DB.prepare(`INSERT INTO submissions (ref,kind,data,status,created_at) VALUES ('WO-IB1','feedback',?, 'new', ?) RETURNING id`).bind(JSON.stringify({ message: 'buy cheap', email: 'spam@spammy.example' }), n0).first();
+  x = (await A('/api/v271/inbox/' + ib.id, { method: 'PATCH', body: { action: 'block', domain: true } })).j;
+  ok(x.ok && await core.isBlocked(DB, 'other@spammy.example'), 'v27.1: Inbox can block a whole sender domain');
+  const envMail = { ...env, RESEND_API_KEY: 'k' }; const rf = globalThis.fetch; let sends = 0;
+  globalThis.fetch = async (u, o) => { if (String(u).includes('resend.com')) { sends++; return new Response('{}'); } return rf(u, o); };
+  await core.sendEmail(envMail, { to: 'owner@example.com', subject: 'Same alert', text: 'x', kind: 'alert: report' });
+  await core.sendEmail(envMail, { to: 'owner@example.com', subject: 'Same alert', text: 'x', kind: 'alert: report' });
+  globalThis.fetch = rf;
+  ok(sends === 1 && (await DB.prepare(`SELECT status FROM outbox WHERE subject='Same alert'`).first()).status === 'sent', 'v27.1: the same alert is never sent twice in an hour, and is logged in the outbox');
+  // importer circuit breaker and schedule
+  const s0 = { import_paused: '0', import_schedule: 'nightly' };
+  ok(!v271.importAllowedNow(s0, new Date('2026-12-13T18:00:00Z')).ok && v271.importAllowedNow(s0, new Date('2026-12-14T09:00:00Z')).ok, 'v27.1: the importer runs nightly off-peak, not every hour');
+  for (let i = 0; i < 5; i++) await v271.recordImportOutcome(env, 'failed', 'busy');
+  const circ = JSON.parse((await DB.prepare(`SELECT v FROM settings WHERE k='import_circuit'`).first()).v);
+  ok(circ.open_until > new Date().toISOString() && !v271.importAllowedNow({ ...s0, import_circuit: JSON.stringify(circ) }, new Date('2026-12-14T09:00:00Z')).ok, 'v27.1: after repeated failures the importer rests instead of hammering the servers');
+  await v271.recordImportOutcome(env, 'completed');
+  ok(JSON.parse((await DB.prepare(`SELECT v FROM settings WHERE k='import_circuit'`).first()).v).fails === 0, 'v27.1: one success resets the circuit breaker');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

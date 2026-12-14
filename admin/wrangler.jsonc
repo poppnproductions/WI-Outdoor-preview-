@@ -1,7 +1,6 @@
-// TEST PREVIEW ONLY (v27.1) admin. Uses the separate test database. Protect it with Cloudflare Access like the real admin.
 // PRIVATE admin worker. Protect its address with Cloudflare Access (see docs/SETUP.md).
 {
-  "name": "wo-v27-preview-admin",
+  "name": "wisconsin-outdoors-admin",
   "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
@@ -9,8 +8,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "wo-v27-preview-db",
-      "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf"
+      "database_name": "wisconsin-outdoors-db",
+      "database_id": "635cbbbd-77b6-49ba-b7aa-620933bba52d"
     }
   ],
   "vars": {
@@ -20,5 +19,7 @@
     "ACCESS_TEAM_DOMAIN": "https://YOUR-TEAM.cloudflareaccess.com",
     "ACCESS_AUD": "PASTE-ACCESS-AUD-TAG-HERE"
   },
+  // Every hour: look up businesses in the next county, and release unpaid holds that ran out.
+  "triggers": { "crons": ["23 * * * *"] },
   "observability": { "enabled": true }
 }

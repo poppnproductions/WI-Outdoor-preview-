@@ -7,6 +7,8 @@ import { ensureSchema, json, nowIso, randomId, clean, cleanUrl, isEmail, getSett
   planLimits, galleryRoom, allLinks, cleanLinks, slugify, ensureSlugs, sendDigest, planKey,
   FOUNDING_WHERE, foundingEligible, BILLING_STARTS, OOS_OLD_INTRO, CONTENT_ITEMS, CONTENT_SECTIONS, cleanContent, planPrice, centralDay, rotationEligible, rotationOrder, turnstileOn, trustLevel, recordDecision, commentLive, notifyMember } from '../../shared/core.js';
 import { checkAdmin } from './auth.js';
+import { sendResetLink, importAllowedNow, recordImportOutcome } from '../../shared/v271.js';
+import { v271AdminApi, v271Cron } from './v271admin.js';
 import { moderationApi } from './moderation.js';
 import { runCountyImport, COUNTIES, LICENSE, OVERPASS_MIRRORS } from './import.js';
 import ADMIN_HTML from './admin.html';
@@ -82,15 +84,15 @@ export default {
     // Routine-alert summary once a day at about 7 a.m. Central (weekly ones on Mondays).
     const hr = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
     if (hr === 7) ctx.waitUntil(sendDigest(env).catch((e) => console.error('digest', e)));
-    if (s.import_paused === '1') return;
-    // After failed runs the next scheduled try waits longer (backoff), so busy map servers get a rest.
-    if (s.import_next_try && s.import_next_try > n) return;
+    ctx.waitUntil(v271Cron(env).catch((e) => console.error('v27.1 jobs', e)));
+    // v27.1 (20.D): nightly off-peak, one county per night; circuit breaker rests the importer after repeated failures.
+    if (!importAllowedNow(s).ok) return;
+    if (s.import_schedule === 'hourly' && s.import_next_try && s.import_next_try > n) return;
     // After the county check: if it has failed 3 times in a row, alert the owner once (alerts can be turned off in Settings).
     ctx.waitUntil(runCountyImport(env.DB).then(async (r) => {
       if (r && r.busy) return;
-      const { results } = await env.DB.prepare(`SELECT status, error FROM import_runs ORDER BY id DESC LIMIT 4`).all();
-      let streak = 0; for (const x of results) { if (x.status === 'failed' || (!x.status && x.error)) streak++; else break; }
-      if (streak === 3) await notifyOwner(env, 'import', 'the county check keeps failing', 'The last 3 business imports (county checks) failed. Last problem: ' + results[0].error);
+      // One alert when it starts failing (circuit opens), one when it recovers. Never the same failure every hour.
+      await recordImportOutcome(env, r && r.status, r && r.error);
     }).catch((e) => console.error('import', e)));
   },
 };
@@ -170,6 +172,7 @@ export function staffBlock(who, m, seg, raw) {
   let b = {}; try { b = raw ? JSON.parse(raw) : {}; } catch { b = {}; }
   const only = 'Only Melissa can do that.';
   if (OWNER_ONLY.includes(thing)) return only;
+  if (thing === 'v271') return null; // v27.1 part 2: each route checks the staff permission itself (see v271admin.js)
   if (thing === 'moderation') return null; // v27.1: Moderation checks each permission itself (see moderation.js)
   // Giveaways: staff may start one and draw the winner, but only Melissa deletes (even one started by mistake).
   if (thing === 'giveaways') { if (m === 'GET') return P.giveaways ? null : only; if (m === 'DELETE') return 'Only Melissa can delete a giveaway. Ask her if one was started by mistake.'; return P.giveaways ? null : 'Your staff login can\'t run giveaways.'; }
@@ -268,6 +271,7 @@ async function api(req, env, url, adminEmail, who = { role: 'owner', email: admi
   const n = nowIso();
 
   { const mr = await moderationApi(req, env, url, who); if (mr) return mr; }
+  { const vr = await v271AdminApi(req, env, url, who); if (vr) return vr; }
   if (p === '/api/whoami') return { ok: true, email: who.email, role: who.role || 'owner', name: who.name || 'Melissa', perms: who.role === 'staff' ? who.perms : null, permNames: STAFF_PERMS, email_on: emailOn(env) };
   // Send an email FROM the Wisconsin Outdoors address (never from anyone's personal email). Logged with who sent it.
   if (p === '/api/email' && m === 'POST') {
@@ -1285,10 +1289,13 @@ async function accountsApi(db, req, m, seg, q, n) {
       return { ok: true, message: `Invoice ${number} made. Open Invoices to copy the email text.`, number };
     }
     case 'reset_password': {
-      const temp = tempPassword(), pw = await hashPassword(temp);
-      await db.prepare(`UPDATE accounts SET pw_hash=?, pw_salt=?, pw_temp=1, history=?, updated_at=? WHERE id=?`).bind(pw.hash, pw.salt, logLine(a.history, 'password reset by Melissa'), n, a.id).run();
-      await endSessions();
-      return { ok: true, temp, email: a.email, name: a.name, number: a.number, message: 'New temporary password made. Send it to them privately. They must change it when they log in.' };
+      // v27.1 (20.A.7): the admin sends the same emailed reset link members use. No temporary password is made or shown.
+      if (!a.email) return { ok: false, error: 'This account has no email address, so a reset link cannot be sent. Add their email first.' };
+      const E = { ...(globalThis.__woEnv || {}), DB: db };
+      const r = await sendResetLink(E, a, E.SITE_URL || 'https://wisconsin-outdoors.com', 'admin');
+      await db.prepare(`UPDATE accounts SET history=?, updated_at=? WHERE id=?`).bind(logLine(a.history, 'password reset link emailed by the admin'), n, a.id).run();
+      return r && r.ok ? { ok: true, email: a.email, message: 'A reset link was emailed to ' + a.email + '. It works once, for 1 hour. You never see their password.' }
+        : { ok: false, error: 'The reset email could not be sent: ' + ((r && r.error) || 'email is not set up yet') + '. Nothing was changed.' };
     }
     case 'takedown': await setListing('hidden'); await save([], [], 'listing taken down'); return { ok: true, message: 'Listing taken down.' };
     case 'putback': await setListing('published'); await save([], [], 'listing put back up'); return { ok: true, message: 'Listing is live again.' };

@@ -3,6 +3,7 @@
 // We store only public business facts and write our own short description. Free listings go live as "Unclaimed".
 
 import { nowIso } from '../../shared/core.js';
+import { findDuplicates } from '../../shared/v271.js';
 
 export const COUNTIES = 'Adams,Ashland,Barron,Bayfield,Brown,Buffalo,Burnett,Calumet,Chippewa,Clark,Columbia,Crawford,Dane,Dodge,Door,Douglas,Dunn,Eau Claire,Florence,Fond du Lac,Forest,Grant,Green,Green Lake,Iowa,Iron,Jackson,Jefferson,Juneau,Kenosha,Kewaunee,La Crosse,Lafayette,Langlade,Lincoln,Manitowoc,Marathon,Marinette,Marquette,Menominee,Milwaukee,Monroe,Oconto,Oneida,Outagamie,Ozaukee,Pepin,Pierce,Polk,Portage,Price,Racine,Richland,Rock,Rusk,St. Croix,Sauk,Sawyer,Shawano,Sheboygan,Taylor,Trempealeau,Vernon,Vilas,Walworth,Washburn,Washington,Waukesha,Waupaca,Waushara,Winnebago,Wood'.split(',');
 
@@ -199,7 +200,7 @@ async function runCountyImportLocked(db, { county, index } = {}, fetcher = fetch
   if (!county) ({ county, index } = await nextCounty(db));
   const started = nowIso();
   const run = await db.prepare(`INSERT INTO import_runs (source,scope,started) VALUES ('openstreetmap',?,?) RETURNING id`).bind(county, started).first();
-  let added = 0, updated = 0, error = null, endpoint = null, bizFailed = false;
+  let added = 0, updated = 0, dupCount = 0, error = null, endpoint = null, bizFailed = false;
   try {
     const data = await askOverpass(countyQuery(county), fetcher, db);
     endpoint = data._endpoint || null;
@@ -211,8 +212,9 @@ async function runCountyImportLocked(db, { county, index } = {}, fetcher = fetch
       const ids = items.map((x) => x.id);
       for (let i = 0; i < ids.length; i += 90) {
         const chunk = ids.slice(i, i + 90);
-        const { results } = await db.prepare(`SELECT id, owner_locked FROM listings WHERE id IN (${chunk.map(() => '?').join(',')})`).bind(...chunk).all();
-        for (const r of results) existing.set(r.id, r.owner_locked);
+        const { results } = await db.prepare(`SELECT id, owner_locked, status, claimed FROM listings WHERE id IN (${chunk.map(() => '?').join(',')})`).bind(...chunk).all();
+        // Merged, claimed or owner-edited records are never overwritten (v27.1: merged ones are also never recreated).
+        for (const r of results) existing.set(r.id, r.owner_locked || r.claimed || r.status === 'merged' ? 1 : 0);
       }
     }
     const stmts = [];
@@ -230,11 +232,14 @@ async function runCountyImportLocked(db, { county, index } = {}, fetcher = fetch
         }
         updated++;
       } else {
+        // v27.1 (20.B): never name alone. A likely match (same name + phone/website/address/close pin) waits for review instead of going live.
+        const dupes = await findDuplicates(db, x).catch(() => []);
+        const st2 = dupes.length ? 'hidden' : newStatus, rv2 = dupes.length ? 'duplicate' : newReview;
         stmts.push(db.prepare(`INSERT INTO listings (id,name,category,town,county,address,lat,lon,website,phone,facebook,description,source,source_ref,license,
-            status,review,claimed,plan,last_checked,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'osm',?,?,?,?,0,'free',?,?,?)`)
+            status,review,claimed,plan,last_checked,created_at,updated_at,private_notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'osm',?,?,?,?,0,'free',?,?,?,?)`)
           .bind(x.id, x.name, x.category, x.town, x.county, x.address, x.lat, x.lon, x.website, x.phone, x.facebook, x.description,
-                x.source_ref, LICENSE, newStatus, newReview, n, n, n));
-        added++;
+                x.source_ref, LICENSE, st2, rv2, n, n, n, dupes.length ? 'Possible duplicate of ' + dupes.map((d) => d.name + ' (' + d.id + ', ' + d.why + ')').join('; ') : null));
+        if (dupes.length) dupCount++; else added++;
       }
     }
     // Businesses that disappear from OpenStreetMap 3 checks in a row get hidden (never deleted) so Melissa can look.
@@ -272,6 +277,6 @@ async function runCountyImportLocked(db, { county, index } = {}, fetcher = fetch
     db.prepare(`INSERT OR REPLACE INTO settings (k,v) VALUES ('import_next_try',?)`).bind(status === 'failed' ? new Date(Date.now() + Math.min(12, 2 ** Math.min(st.fails, 4) / 2) * 3600e3).toISOString() : '')];
   if (moveOn) stmts.push(db.prepare(`INSERT OR REPLACE INTO settings (k,v) VALUES ('import_next_county',?)`).bind(String((index + 1) % COUNTIES.length)));
   await db.batch(stmts);
-  return { county, added, updated, places, error, status, paused: !!note };
+  return { county, added, updated, duplicates: dupCount, places, error, status, paused: !!note };
 
 }

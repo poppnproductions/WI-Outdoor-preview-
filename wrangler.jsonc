@@ -1,5 +1,7 @@
-// TEST PREVIEW ONLY (v27.1). Separate Worker and separate test database. Never touches wisconsin-outdoors.com or the live database.
-// Public website worker. Cloudflare reads this file when it builds from GitHub.
+// V28 STAGING PREVIEW (Worker wi-outdoor-preview). Separate Worker and separate staging database.
+// It never writes to wisconsin-outdoors.com or the live database.
+// PROD_SRC is a TEMPORARY read-only source for the one-time safe copy: the code only runs SELECT on it,
+// and this binding is removed from this file as soon as the copy is verified.
 {
   "name": "wi-outdoor-preview",
   "main": "site/src/worker.js",
@@ -10,16 +12,17 @@
     "directory": "./site/public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // These paths go to the worker code first; everything else is a plain file.
-    "run_worker_first": ["/api/*", "/media/*", "/admin", "/admin/*", "/portal", "/portal/*"]
+    "run_worker_first": true
   },
   "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "wo-v27-preview-db",
-      // The Database ID from Cloudflare (Storage & Databases > D1).
-      "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf"
-    }
+    { "binding": "DB", "database_name": "wo-v27-preview-db", "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf" },
+    { "binding": "PROD_SRC", "database_name": "wisconsin-outdoors-test-db", "database_id": "635cbbbd-77b6-49ba-b7aa-620933bba52d" }
   ],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    "STAGING": "1",
+    "PREVIEW_GATE_HASH": "58c4f4101ed5cf081ba4aa90f2923091ebffe6ba792c4167cbc8a01e117b2968",
+    "ADMIN_EMAILS": "wisconsinoutdoors88@gmail.com"
+  },
   "observability": { "enabled": true }
 }

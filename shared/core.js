@@ -1,7 +1,7 @@
 // Wisconsin Outdoors: code shared by the public site worker and the private admin worker.
 // Plain JavaScript, no outside packages. Both workers use the same D1 database (binding name: DB).
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 // Every table the site uses. Safe to run many times ("IF NOT EXISTS").
 export const SCHEMA = [
@@ -312,6 +312,36 @@ export const MIGRATIONS = [
   // Melissa (Dec 13): members may join right away, but a person reviews each new member before they can post, reply or send messages.
   `ALTER TABLE accounts ADD COLUMN reviewed_at TEXT`,
   `ALTER TABLE accounts ADD COLUMN reviewed_by TEXT`,
+  // ----- v27.1 part 2 (Dec 13, 2026): every remaining instruction in Sections 16-21 -----
+  `ALTER TABLE listings ADD COLUMN merged_into TEXT`,
+  `ALTER TABLE listings ADD COLUMN dedupe_key TEXT`,
+  `CREATE TABLE IF NOT EXISTS listing_aliases (old_id TEXT PRIMARY KEY, old_slug TEXT, new_id TEXT NOT NULL, merged_at TEXT NOT NULL, who TEXT)`,
+  `CREATE TABLE IF NOT EXISTS listing_backups (id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, data TEXT NOT NULL, why TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS badges (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, kind TEXT NOT NULL, label TEXT, verified INTEGER NOT NULL DEFAULT 0,
+     starts TEXT, ends TEXT, status TEXT NOT NULL DEFAULT 'active', source TEXT, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS badges_acct ON badges(account_id, status)`,
+  `ALTER TABLE accounts ADD COLUMN veteran_self INTEGER NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS veterans_wall (id TEXT PRIMARY KEY, kind TEXT NOT NULL, display_name TEXT NOT NULL, branch TEXT, era TEXT, tribute TEXT,
+     consent INTEGER NOT NULL DEFAULT 0, submitter_name TEXT, submitter_email TEXT, relationship TEXT, account_id TEXT,
+     status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT, reviewed_at TEXT, admin_note TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, ref TEXT UNIQUE NOT NULL, listing_id TEXT, account_id TEXT, advertiser TEXT NOT NULL,
+     contact_name TEXT, email TEXT, placement TEXT NOT NULL, county TEXT, category TEXT, platforms TEXT, starts TEXT, ends TEXT,
+     price_text TEXT, price_cents INTEGER, comp INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'submitted', headline TEXT, blurb TEXT,
+     creative TEXT, video_url TEXT, dest_url TEXT, license TEXT, notes TEXT, private_notes TEXT, invoice_status TEXT, invoice_id TEXT,
+     impressions INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0, history TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS campaigns_status ON campaigns(status, placement, starts)`,
+  `CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL,
+     dedupe TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'queued', tries INTEGER NOT NULL DEFAULT 0, last_error TEXT, last_attempt TEXT, next_attempt TEXT,
+     created_at TEXT NOT NULL, sent_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS ai_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, helper TEXT NOT NULL, account_id TEXT, who TEXT, provider TEXT, model TEXT,
+     input_chars INTEGER, output_chars INTEGER, ms INTEGER, ok INTEGER, error TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ai_drafts (id TEXT PRIMARY KEY, helper TEXT NOT NULL, object_type TEXT, object_id TEXT, title TEXT, draft TEXT NOT NULL,
+     score REAL, status TEXT NOT NULL DEFAULT 'waiting', created_at TEXT NOT NULL, decided_by TEXT, decided_at TEXT, decision_note TEXT)`,
+  `CREATE INDEX IF NOT EXISTS ai_drafts_status ON ai_drafts(status, helper)`,
+  `ALTER TABLE submissions ADD COLUMN private_note TEXT`,
+  `ALTER TABLE submissions ADD COLUMN flag TEXT`,
+  `ALTER TABLE reset_tokens ADD COLUMN used_at TEXT`,
+  `ALTER TABLE reset_tokens ADD COLUMN ip_hash TEXT`,
 ];
 // Run after the starter data (so they also apply on a brand-new database).
 export const AFTER_SEED = [
@@ -388,10 +418,11 @@ export const PLANS = {
   // Four images in all: one logo plus up to three photos.
   nonprofit:    { name: 'Nonprofit / Club',      cents: 0,                   gallery: 3,  total: 4,  videos: 1, products: 0, links: 3, page: 'panel' },
   member:       { name: 'Community Member',      cents: 0 },
-  creator:      { name: 'Creator',               cents: 300,                 gallery: 3,  total: 3,  videos: 0, products: 0, links: 1, page: 'profile' },
-  creator_plus: { name: 'Creator Plus',          cents: 700,                 gallery: 5,  total: 5,  videos: 1, products: 0, links: 7, page: 'site', style: true },
-  podcast:      { name: 'Podcast',               cents: 300,                 gallery: 3,  total: 3,  videos: 0, products: 0, links: 1, page: 'profile' },
-  podcast_plus: { name: 'Podcast Plus',          cents: 700,                 gallery: 5,  total: 5,  videos: 1, products: 0, links: 7, page: 'site', style: true },
+  // v27.1 (Section 21.B, approved by Melissa Dec 13, 2026): Basic $5 founding / $8 regular; Plus $12 founding / $18 regular.
+  creator:      { name: 'Creator',               cents: 800,  founder: 500,  gallery: 3,  total: 3,  videos: 0, products: 0, links: 1, page: 'profile' },
+  creator_plus: { name: 'Creator Plus',          cents: 1800, founder: 1200, gallery: 5,  total: 5,  videos: 1, products: 0, links: 7, page: 'site', style: true },
+  podcast:      { name: 'Podcast',               cents: 800,  founder: 500,  gallery: 3,  total: 3,  videos: 0, products: 0, links: 1, page: 'profile' },
+  podcast_plus: { name: 'Podcast Plus',          cents: 1800, founder: 1200, gallery: 5,  total: 5,  videos: 1, products: 0, links: 7, page: 'site', style: true },
 };
 // Business of the Month: its own page for the month with up to 10 products, whatever plan it is on.
 export const BOTM_LIMITS = { gallery: 10, total: 11, videos: 1, products: 10, links: 5, page: 'site', style: true };
@@ -434,7 +465,8 @@ export async function createAccount(db, a) {
 export async function isBlocked(db, ...emails) {
   const list = emails.map((e) => String(e || '').toLowerCase().trim()).filter(Boolean);
   if (!list.length) return false;
-  const row = await db.prepare(`SELECT 1 FROM blocklist WHERE email IN (${list.map(() => '?').join(',')}) LIMIT 1`).bind(...list).first();
+  const all = list.concat(list.filter((e) => e.includes('@')).map((e) => '@' + e.split('@')[1])); // v27.1: '@domain' entries block a whole domain
+  const row = await db.prepare(`SELECT 1 FROM blocklist WHERE email IN (${all.map(() => '?').join(',')}) LIMIT 1`).bind(...all).first();
   return !!row;
 }
 
@@ -472,6 +504,13 @@ export const DEFAULT_SETTINGS = {
   feed_require_verified: '1',    // new members can post, comment or reply only after a person reviews them (or their email is confirmed)
   ai_business_replies: '0',      // automatic AI replies for businesses: OFF until Melissa approves sources, wording, limits and testing
   dm_per_minute: '12', dm_per_day: '300', dm_new_per_day: '15', photo_quota_day: '40',
+  // v27.1 part 2: AI helpers (Section 21.E / 21.L). ai_kill stops every AI call at once. Drafts are never published without a person.
+  ai_enabled: '1', ai_kill: '0', ai_daily_cap: '400', ai_user_daily: '15', ai_member_helpers: '1',
+  // Importer (20.D): nightly, off-peak, one county per night; a circuit breaker pauses it after repeated failures.
+  import_schedule: 'nightly',
+  // Optional Video Showcase (Section 14) stays "coming soon" until Melissa turns it on.
+  video_showcase: '0',
+  catalog_overrides: '{}',
 };
 
 export const SEASON_EVENTS = [["dnr26-archery", "Archery & crossbow deer season", "2026-09-12", "2027-01-03", "Hunting", "unknown", "License required", "Statewide archery and crossbow deer season. No bucks during antlerless-only hunts. Metro sub-units and counties with an extended archery season run through Jan. 31, 2027.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-archery-ext", "Extended archery & crossbow (metro sub-units & extended counties) ends", "2027-01-31", "2027-01-31", "Hunting", "unknown", "License required", "Last day of the extended archery and crossbow deer season in metro sub-units and counties with an extended season.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-disabled-gun", "Gun deer hunt for hunters with disabilities", "2026-10-03", "2026-10-11", "Hunting", "unknown", "License required", "Not statewide: only on enrolled properties.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-youth-gun", "Youth & disabled gun deer hunt", "2026-10-10", "2026-10-11", "Hunting", "unknown", "License required", "Youth gun deer hunt weekend.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-gun9", "Nine-day gun deer season (opens Saturday, Nov. 21)", "2026-11-21", "2026-11-29", "Hunting", "unknown", "License required", "Wisconsin's nine-day gun deer season runs Saturday, Nov. 21 through Sunday, Nov. 29, 2026. Register your deer by 5 p.m. the day after you recover it. Wear blaze orange or pink, and be safe out there.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-metro-gun", "Gun deer season in metro sub-units", "2026-11-21", "2026-12-09", "Hunting", "unknown", "License required", "Gun deer season in metro sub-units only runs Nov. 21 – Dec. 9.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-muzzle", "Muzzleloader deer season", "2026-11-30", "2026-12-09", "Hunting", "unknown", "License required", "Statewide muzzleloader deer season.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-dec4", "December 4-day antlerless-only hunt", "2026-12-10", "2026-12-13", "Hunting", "unknown", "License required", "Antlerless-only gun hunt (check which zones and counties take part).", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-holiday", "Antlerless-only holiday hunt (select Farmland Zone 2 counties)", "2026-12-24", "2027-01-01", "Hunting", "unknown", "License required", "Only in select Farmland Zone 2 counties.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-fallturkey", "Fall turkey season", "2026-09-12", "2027-01-03", "Hunting", "unknown", "License required", "Statewide fall wild turkey season.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-pheasant", "Pheasant season", "2026-10-17", "2027-01-03", "Hunting", "unknown", "License required", "Statewide. Opens at 9 a.m. on Oct. 17.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-grouseA", "Ruffed grouse season (Zone A)", "2026-09-12", "2027-01-03", "Hunting", "unknown", "License required", "Ruffed grouse, Zone A.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-grouseB", "Ruffed grouse season (Zone B)", "2026-10-17", "2026-12-08", "Hunting", "unknown", "License required", "Ruffed grouse, Zone B.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-squirrel", "Squirrel season (gray and fox)", "2026-09-12", "2027-02-28", "Hunting", "unknown", "License required", "Statewide.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-rabbitN", "Cottontail rabbit season (Northern zone)", "2026-09-12", "2027-02-28", "Hunting", "unknown", "License required", "Northern zone. (Southern zone: Oct. 17 at 9 a.m. – Feb. 28.)", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-rabbitS", "Cottontail rabbit season (Southern zone)", "2026-10-17", "2027-02-28", "Hunting", "unknown", "License required", "Southern zone. Opens at 9 a.m.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-crow", "Crow season", "2026-11-21", "2027-03-24", "Hunting", "unknown", "License required", "Statewide crow season.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-fox", "Fox & raccoon hunting and trapping, coyote trapping", "2026-10-17", "2027-02-15", "Hunting", "unknown", "License required", "Red and gray fox (hunting and trapping), resident raccoon (hunting and trapping) and coyote trapping. Coyote hunting is open year-round. Nonresident raccoon opens Oct. 31.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-bobcat1", "Bobcat season, period 1", "2026-10-17", "2026-12-25", "Hunting", "unknown", "Permit required", "Bobcat hunting and trapping, period 1.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-bobcat2", "Bobcat season, period 2", "2026-12-26", "2027-01-31", "Hunting", "unknown", "Permit required", "Bobcat hunting and trapping, period 2.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-duckN", "Duck season (Northern zone)", "2026-09-26", "2026-11-24", "Hunting", "unknown", "License required", "Northern duck zone. Coot season matches the duck season.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-duckS1", "Duck season (Southern zone, first split)", "2026-10-03", "2026-10-11", "Hunting", "unknown", "License required", "Southern duck zone, first split.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-duckS2", "Duck season (Southern zone, second split)", "2026-10-17", "2026-12-06", "Hunting", "unknown", "License required", "Southern duck zone, second split.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-duckOW", "Duck season (Open Water zone)", "2026-10-17", "2026-12-15", "Hunting", "unknown", "License required", "Open water duck zone.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-gooseN", "Goose season (Northern zone)", "2026-09-16", "2026-12-16", "Hunting", "unknown", "License required", "Northern goose zone.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-gooseS3", "Goose season (Southern zone, late split)", "2026-12-19", "2027-01-02", "Hunting", "unknown", "License required", "Southern goose zone, late split. (Earlier splits: Sept. 16 – Oct. 11 and Oct. 17 – Dec. 6.)", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-gooseS2", "Goose season (Southern zone, second split)", "2026-10-17", "2026-12-06", "Hunting", "unknown", "License required", "Southern goose zone, second split.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-gooseM", "Goose season (Mississippi zone)", "2026-10-17", "2027-01-05", "Hunting", "unknown", "License required", "Mississippi River goose zone, second split. (First split: Oct. 3 – 11.)", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-dove", "Mourning dove season", "2026-09-01", "2026-11-29", "Hunting", "unknown", "License required", "Statewide.", "https://dnr.wisconsin.gov/topic/hunt/dates"], ["dnr26-musky", "Last day of inland musky harvest season", "2026-12-31", "2026-12-31", "Fishing", "unknown", "License required", "Statewide inland musky harvest season runs May 2 – Dec. 31, 2026.", "https://dnr.wisconsin.gov/topic/fishing/seasons"], ["dnr27-firsthike", "First Day Hikes at Wisconsin state parks", "2027-01-01", "2027-01-01", "Parks", "unknown", "Check the park", "Start the year outside. First Day Hikes happen every Jan. 1 at Wisconsin state parks, forests, trails and recreation areas. Check the DNR events calendar for the park near you.", "https://dnr.wisconsin.gov/topic/parks/events"], ["dnr27-freefishW", "Winter Free Fishing Weekend", "2027-01-16", "2027-01-17", "Fishing", "free", null, "Fish anywhere in Wisconsin without a fishing license or trout/salmon stamp. All other fishing rules still apply. A great weekend to take someone ice fishing for the first time.", "https://dnr.wisconsin.gov/topic/fishing/anglereducation/freefishingweekend.html"], ["dnr27-sturgeon", "Lake Winnebago System sturgeon spearing season", "2027-02-13", "2027-02-28", "Fishing", "unknown", "Spearing license required", "Sturgeon spearing on the Winnebago System begins Feb. 13, 2027 and lasts 16 days or until harvest caps are met.", "https://dnr.wisconsin.gov/topic/fishing/sturgeon/WinnSysSturgeonSpear.html"], ["dnr27-inlandclose", "Inland gamefish season ends", "2027-03-07", "2027-03-07", "Fishing", "unknown", "License required", "Last day of the 2026-27 general inland season (walleye, northern pike and bass harvest on most inland waters). Bass catch-and-release is open at other times.", "https://dnr.wisconsin.gov/topic/fishing/seasons"], ["dnr27-opener", "Wisconsin inland fishing opener (first Saturday in May)", "2027-05-01", "2027-05-01", "Fishing", "unknown", "License required", "The general inland fishing season opens the first Saturday in May. Check the 2027-28 fishing regulations for exact rules on your water.", "https://dnr.wisconsin.gov/topic/fishing/seasons"], ["dnr27-freefishS", "Summer Free Fishing Weekend", "2027-06-05", "2027-06-06", "Fishing", "free", null, "Fish anywhere in Wisconsin without a fishing license or trout/salmon stamp. All other fishing rules still apply.", "https://dnr.wisconsin.gov/topic/fishing/anglereducation/freefishingweekend.html"]];
@@ -539,6 +578,9 @@ const SEED = async (db) => {
 };
 
 let schemaReady = false;
+// Extra one-time data steps (seeds, merges) added by later modules. Each step must be safe to run again.
+export const SCHEMA_STEPS = [];
+export const resetSchemaFlag = () => { schemaReady = false; };
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.prepare(SCHEMA[0]).run();
@@ -548,12 +590,25 @@ export async function ensureSchema(db) {
     for (const sql of MIGRATIONS) { try { await db.prepare(sql).run(); } catch (e) { /* already done */ } }
     await SEED(db);
     for (const sql of AFTER_SEED) { try { await db.prepare(sql).run(); } catch (e) { /* already done */ } }
+    for (const step of SCHEMA_STEPS) { try { await step(db); } catch (e) { console.error('schema step', e && e.message); } }
     await db.prepare(`INSERT OR REPLACE INTO meta (k,v) VALUES ('schema',?)`).bind(String(SCHEMA_VERSION)).run();
   }
   schemaReady = true;
 }
 
 export const nowIso = () => new Date().toISOString();
+// One price list (Section 20.H): the owner can change a plan's monthly price or founding price in the admin (Settings > Prices & plans).
+// Changes apply to new orders only; an accepted order keeps the price it was accepted at (accounts.price_cents).
+const PLAN_BASE = {};
+export function applyPlanOverrides(s) {
+  let o = {}; try { o = JSON.parse(s.catalog_overrides || '{}') || {}; } catch {}
+  for (const [k, p] of Object.entries(PLANS)) {
+    if (!PLAN_BASE[k]) PLAN_BASE[k] = { cents: p.cents, founder: p.founder };
+    const v = o[k] || {};
+    p.cents = Number.isInteger(v.cents) && v.cents >= 0 ? v.cents : PLAN_BASE[k].cents;
+    p.founder = Number.isInteger(v.founder) && v.founder >= 0 ? v.founder : PLAN_BASE[k].founder;
+  }
+}
 
 export function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), {
@@ -585,6 +640,7 @@ export async function getSettings(db) {
   const { results } = await db.prepare(`SELECT k,v FROM settings`).all();
   const s = { ...DEFAULT_SETTINGS };
   for (const r of results) s[r.k] = r.v;
+  applyPlanOverrides(s);
   return s;
 }
 
@@ -808,7 +864,24 @@ function mime(from, to, subject, text) {
     'Date: ' + new Date().toUTCString(), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
     btoa(unescape(encodeURIComponent(text))).replace(/.{76}/g, '$&\r\n')].join('\r\n');
 }
-export async function sendEmail(env, { to, subject, text, kind = 'other', who = 'system' }) {
+export async function sendEmail(env, args) {
+  const { to, subject, text, kind = 'other', who = 'system' } = args;
+  // V28 staging: never email anyone. Every message is kept in the outbox so Melissa can read it in the preview admin.
+  if (env && env.STAGING === '1') {
+    try { await env.DB.prepare(`INSERT INTO outbox (kind,to_addr,subject,body,dedupe,status,tries,last_error,last_attempt,next_attempt,created_at,sent_at) VALUES (?,?,?,?,?,'preview_only',0,NULL,NULL,NULL,?,NULL)`)
+      .bind(kind, to, subject, String(text || '').slice(0, 20000), 'preview:' + crypto.randomUUID(), new Date().toISOString()).run(); } catch (e) { console.error('outbox', e); }
+    return { ok: true, preview: true };
+  }
+  const tracked = who !== 'outbox' && !/password reset|verify/i.test(kind) && env && env.DB;
+  // v27.1 (20.I): the same alert to the same person is sent at most once an hour; failures wait in the outbox and are retried.
+  const dk = tracked ? to + '|' + subject + '|' + new Date().toISOString().slice(0, 13) : null;
+  if (tracked) { try { const d = await env.DB.prepare(`SELECT status FROM outbox WHERE dedupe=?`).bind(dk).first(); if (d) return { ok: true, duplicate: true }; } catch {} }
+  const r = await sendEmailNow(env, args);
+  if (tracked) { try { await env.DB.prepare(`INSERT OR IGNORE INTO outbox (kind,to_addr,subject,body,dedupe,status,tries,last_error,last_attempt,next_attempt,created_at,sent_at) VALUES (?,?,?,?,?,?,1,?,?,?,?,?)`)
+    .bind(kind, to, subject, String(text || '').slice(0, 20000), dk, r.ok ? 'sent' : 'retry', r.ok ? null : r.error, new Date().toISOString(), r.ok ? null : new Date(Date.now() + 10 * 60e3).toISOString(), new Date().toISOString(), r.ok ? new Date().toISOString() : null).run(); } catch {} }
+  return r;
+}
+async function sendEmailNow(env, { to, subject, text, kind = 'other', who = 'system' }) {
   const n = new Date().toISOString();
   const isAlert = /^(alert|staff alert|digest|test)/.test(kind);
   if (!emailOn(env) && !(isAlert && env && env.ALERTS)) return { ok: false, error: 'Email sending is not set up yet.' };

@@ -12,7 +12,10 @@ import {
   decide, recordDecision, isDuplicate, trustLevel, contentProblems,
 } from '../../shared/core.js';
 import { seoPage, sitemap, robots, SEO_PATHS } from './seo.js';
+import { isStaging, previewGate, stagingHeaders, cloneTick, cloneDone } from './staging.js';
 import { makeSocial, socialTsAction } from './social.js';
+import { makeApp271 } from './app271.js';
+import { catalog, ACTIVITIES, TOOLS, aliasFor, aiStatus, sendResetLink } from '../../shared/v271.js';
 
 const KINDS = {
   // kind: [label, fields that must be filled]
@@ -49,6 +52,25 @@ const VIDEO_TYPES = /^video\/(mp4|quicktime|webm|x-m4v)$/;
 
 export default {
   async fetch(req, env, ctx) {
+    if (isStaging(env)) {
+      const g = await previewGate(req, env); if (g) return g;
+      if (env.PROD_SRC && !(await cloneDone(env))) {
+        return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30"><title>Preparing preview</title><body style="font:16px system-ui;padding:24px;max-width:520px;margin:auto"><h1 style="font-size:22px">Copying the live data safely…</h1><p>The V28 preview is making its copy of the real Wisconsin Outdoors data. This page refreshes by itself. It usually takes a few minutes.</p>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex', 'retry-after': '30' } });
+      }
+      return stagingHeaders(await handle(req, env, ctx));
+    }
+    return handle(req, env, ctx);
+  },
+  async scheduled(event, env, ctx) {
+    if (isStaging(env) && env.PROD_SRC && !(await cloneDone(env))) {
+      for (let i = 0; i < 6; i++) { const r = await cloneTick(env); console.log('clone', r); if (r === 'done' || /^verified/.test(r)) break; }
+      return;
+    }
+  },
+};
+
+async function handle(req, env, ctx) {
+  {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
       try {
@@ -73,8 +95,8 @@ export default {
     // Old admin links never show anything.
     if (/^\/(admin|portal)(\/|$)/i.test(url.pathname)) return Response.redirect(url.origin + '/', 302);
     return env.ASSETS.fetch(req);
-  },
-};
+  }
+}
 
 // Which "are you human" action each protected request must carry. One token = one action, used once.
 const SUBMIT_ACTION = { claim: 'claim', event: 'event', volunteer: 'volunteer', feedback: 'feedback', general: 'feedback',
@@ -92,7 +114,7 @@ function tsAction(p, m) {
   if (/\/replies$/.test(p)) return 'reply';
   if (p === '/api/upload') return 'upload';
   if (p === '/api/report') return 'report';
-  if (p === '/api/ad-request') return 'inquiry';
+  if (p === '/api/ad-request' || p === '/api/campaigns' || p === '/api/veterans') return 'inquiry';
   if (p === '/api/submit') return 'submit';
   return 'account';
 }
@@ -120,6 +142,8 @@ async function api(req, env, url, ctx) {
   if (gate) return gate;
   // v27.1 Community Feed, follows and messages (these replace the older post/comment/report routes below).
   { const sr = await social().route(req, env, p, m, url); if (sr) return sr; }
+  // v27.1 part 2: catalog, global search, AI helpers, Veterans Wall, advertising campaigns, Featured Partners, badges.
+  { const ar = await app271().route(req, env, p, m, url); if (ar) return ar; }
   if (p === '/api/me/privacy' && m === 'PATCH') return mePrivacy(req, env);
   if (p === '/api/content-preview' && m === 'GET') return contentPreview(env, url);
   if (p === '/api/me/verify' && m === 'POST') return sendVerify(req, env);
@@ -232,6 +256,11 @@ async function bootstrap(env) {
     },
     plans: Object.fromEntries(Object.entries(PLANS).filter(([, v]) => v.gallery != null).map(([k, v]) => [k, { name: v.name, cents: v.cents, founder: v.founder || null,
       photos: v.gallery, gallery: v.gallery, total: v.total, videos: v.videos, products: v.products, links: v.links, page: v.page, style: !!v.style }])),
+    catalog: catalog(settings),
+    activities: ACTIVITIES, tools: TOOLS,
+    ai: await aiStatus(env, settings).then((x) => ({ on: x.connected && x.enabled && !x.killed && x.member_helpers })).catch(() => ({ on: false })),
+    styles: { templates: TEMPLATES, themes: THEMES, options: STYLE_OPTIONS },
+    flags: { feed: settings.feature_feed !== '0', dm: settings.feature_dm !== '0' && settings.messaging_kill !== '1', bizmsg: settings.feature_bizmsg !== '0' && settings.messaging_kill !== '1' },
     ga: /^G-[A-Z0-9]{4,14}$/.test(settings.ga_id || '') ? settings.ga_id : '',
     ga_since: /^G-[A-Z0-9]{4,14}$/.test(settings.ga_id || '') ? (settings.ga_since || '') : '',
   };
@@ -786,37 +815,44 @@ async function acceptTerms(req, env) {
 }
 
 // Forgot password: emails a one-time link (good for 1 hour). Always answers the same way so nobody can test which emails have accounts.
+// Password reset (Sections 20.A and 21.N.2): one emailed, single-use, expiring link that opens a dedicated Set New Password page.
+// Same neutral answer whether or not the account exists. Limits per connection and per account never lock the owner out for long.
+const RESET_MSG = 'If that email has an account, a reset link is on its way. Check your inbox (and spam) for an email from Wisconsin Outdoors. The link works for 1 hour.';
 async function forgotPassword(req, env) {
   if (!sameSite(req)) return json({ ok: false, error: 'Blocked.' }, 403);
   let b; try { b = await readJson(req); } catch { return json({ ok: false, error: 'Please try again.' }, 400); }
-  if (!emailOn(env)) return json({ ok: false, error: 'Password reset emails are not set up yet. Email wisconsinoutdoors88@gmail.com and we\'ll reset it for you.' }, 503);
-  const rl = await limited(env, req, 'forgot', 5, 3600);
-  if (rl.blocked) return json({ ok: false, error: 'Too many tries. Please wait an hour and try again.' }, 429);
+  if (!emailOn(env)) return json({ ok: false, error: 'Password reset emails are not set up yet. Email wisconsinoutdoors88@gmail.com and we\'ll help you.' }, 503);
+  const rl = await limited(env, req, 'forgot', 10, 900);
+  if (rl.blocked) return json({ ok: false, error: 'Too many reset requests from this connection. Please wait 15 minutes and try again.' }, 429);
   const email = clean(b.email, 200).toLowerCase();
   const a = isEmail(email) ? await env.DB.prepare(`SELECT * FROM accounts WHERE lower(email)=? AND status NOT IN ('deleted','banned') ORDER BY created_at DESC LIMIT 1`).bind(email).first() : null;
   if (a) {
-    const tok = randomId('', 32), n = new Date();
-    await env.DB.prepare(`INSERT INTO reset_tokens (hash,account_id,expires,used,created_at) VALUES (?,?,?,0,?)`).bind(await sha256(tok), a.id, new Date(n.getTime() + 3600e3).toISOString(), n.toISOString()).run();
-    const site = new URL(req.url).origin;
-    await sendEmail(env, { to: a.email, kind: 'password reset', subject: 'Reset your Wisconsin Outdoors password',
-      text: `Hi ${a.name},\n\nSomeone asked to reset the password for your Wisconsin Outdoors account. If it was you, open this link within 1 hour:\n\n${site}/#reset-${tok}\n\nIf it wasn't you, ignore this email. Your password stays the same.\n\nWisconsin Outdoors` });
+    // Per account: at most 3 links in 15 minutes (quietly; the answer stays the same so nobody can test which emails exist).
+    const recent = await env.DB.prepare(`SELECT COUNT(*) AS n FROM reset_tokens WHERE account_id=? AND created_at>?`).bind(a.id, new Date(Date.now() - 900e3).toISOString()).first();
+    if (recent.n < 3) await sendResetLink(env, a, new URL(req.url).origin, 'member');
   }
-  return json({ ok: true, message: 'If that email has an account, a reset link is on its way. Check your inbox (and spam) for an email from Wisconsin Outdoors.' });
+  return json({ ok: true, message: RESET_MSG });
 }
 async function resetPassword(req, env) {
   if (!sameSite(req)) return json({ ok: false, error: 'Blocked.' }, 403);
   let b; try { b = await readJson(req); } catch { return json({ ok: false, error: 'Please try again.' }, 400); }
-  const bad = passwordProblem(b.password); if (bad) return json({ ok: false, error: bad }, 400);
+  const rl = await limited(env, req, 'resetuse', 20, 900);
+  if (rl.blocked) return json({ ok: false, error: 'Too many tries. Please wait 15 minutes and try again.' }, 429);
   const row = await env.DB.prepare(`SELECT * FROM reset_tokens WHERE hash=?`).bind(await sha256(String(b.token || ''))).first();
-  if (!row || row.used || Date.parse(row.expires) < Date.now()) return json({ ok: false, error: 'That reset link has expired or was already used. Please ask for a new one.' }, 400);
-  const pw = await hashPassword(b.password);
+  if (b.check) return json({ ok: !!(row && !row.used && Date.parse(row.expires) > Date.now()), error: row && row.used ? 'That reset link was already used. Please ask for a new one.' : 'That reset link has expired. Please ask for a new one.' });
+  if (!row || row.used || Date.parse(row.expires) < Date.now()) return json({ ok: false, expired: true, error: row && row.used ? 'That reset link was already used. Please ask for a new one.' : 'That reset link has expired or is not valid. Please ask for a new one.' }, 400);
+  if (String(b.password || '') !== String(b.confirm == null ? b.password : b.confirm)) return json({ ok: false, error: 'The two passwords don\'t match.' }, 400);
+  const bad = passwordProblem(b.password); if (bad) return json({ ok: false, error: bad }, 400);
+  const pw = await hashPassword(b.password), n = nowIso();
+  const acct = await env.DB.prepare(`SELECT number FROM accounts WHERE id=?`).bind(row.account_id).first();
   await env.DB.batch([
-    env.DB.prepare(`UPDATE reset_tokens SET used=1 WHERE hash=?`).bind(row.hash),
-    env.DB.prepare(`UPDATE accounts SET pw_hash=?, pw_salt=?, pw_temp=0, updated_at=? WHERE id=?`).bind(pw.hash, pw.salt, nowIso(), row.account_id),
+    env.DB.prepare(`UPDATE reset_tokens SET used=1, used_at=? WHERE account_id=? AND used=0`).bind(n, row.account_id),
+    env.DB.prepare(`UPDATE accounts SET pw_hash=?, pw_salt=?, pw_temp=0, updated_at=? WHERE id=?`).bind(pw.hash, pw.salt, n, row.account_id),
     env.DB.prepare(`DELETE FROM sessions WHERE account_id=?`).bind(row.account_id),
+    env.DB.prepare(`DELETE FROM login_fails WHERE email=(SELECT lower(email) FROM accounts WHERE id=?)`).bind(row.account_id),
+    env.DB.prepare(`INSERT INTO audit_log (who,action,target,detail,created_at) VALUES ('member','password changed with reset link',?,NULL,?)`).bind(acct ? acct.number : row.account_id, n),
   ]);
-  const cookie = await startSession(env, row.account_id, req);
-  return json({ ok: true }, 200, { 'set-cookie': cookie });
+  return json({ ok: true, message: 'Your password is changed. You were signed out everywhere else. Log in with your new password.' });
 }
 
 async function me(req, env) {
@@ -995,6 +1031,8 @@ async function myListing(req, env, m) {
 
 let _social = null;
 const social = () => _social || (_social = makeSocial({ currentAccount, sameSite, readJson, limited, shortName, canAct, inList }));
+let _app271 = null;
+const app271 = () => _app271 || (_app271 = makeApp271({ currentAccount, sameSite, readJson, limited }));
 const shortName = (a) => a.type === 'member' ? String(a.name).split(/\s+/)[0] + (String(a.name).split(/\s+/)[1] ? ' ' + String(a.name).split(/\s+/)[1][0] + '.' : '') : a.name;
 const canAct = (a) => a && a.status === 'active';
 const inList = (ids) => ids.map(() => '?').join(',');
