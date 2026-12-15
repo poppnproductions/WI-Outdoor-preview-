@@ -38,6 +38,19 @@ export async function api(path, opts = {}) {
 
 // ---------- session + boot data ----------
 export const S = { me: null, boot: null, counts: null, cms: {} };
+// 10% commitment (Melissa, Dec 15 2026). Wisconsin Outdoors is a business, not a charity: no tax promises.
+export const FUND_TEXT = '10% of every paid plan, Supporter membership and sponsorship goes to the Outdoor Access Fund: First Cast rods and tackle boxes for kids, youth fishing and hunting outings, and veteran outings. This is Wisconsin Outdoors\' own commitment (we are a business, not a charity), and the totals will be posted here.';
+export const fundCard = () => `<div class="card pad" style="border:2px solid var(--blaze);margin:14px 0"><b>Outdoor Access Fund</b><p class="small" style="margin:4px 0 0">${esc(FUND_TEXT)}</p></div>`;
+export function supporterSheet() {
+  const s = sheet(`<h2>Become a Wisconsin Outdoors Supporter</h2><p>$5 a month or $50 a year. Payment is by invoice (no card numbers stored here), and no invoices go out before January 1, 2027.</p>
+   <form id="supf" class="stack"><label class="f">Your name<input class="field" name="name" required maxlength="80"></label><label class="f">Email<input class="field" type="email" name="email" required></label>
+   <label class="f">Billing<select class="field" name="billing"><option value="yearly">$50 a year</option><option value="monthly">$5 a month</option></select></label>
+   <label class="check"><input type="checkbox" name="show_name"> Yes, list my first name on the Hall of Supporters.</label>
+   <label class="check"><input type="checkbox" name="agree" required> I understand this is a membership with a business, not a tax-deductible donation.</label>
+   <button class="btn pri">Send my request</button><p class="err" id="supe" role="alert"></p></form>`, { label: 'Supporter membership' });
+  $('#supf', s).onsubmit = async (e) => { e.preventDefault(); const f = formData(e.target); const r = await api('/api/submit', { method: 'POST', body: { kind: 'supporter', fields: { ...f, show_name: String(!!f.show_name), agree: String(!!f.agree) } } }); if (r.ok) { closeSheet(); toast('Thank you! We\'ll email you to confirm.'); } else $('#supe', s).textContent = r.error; };
+}
+export const SUPPORTER_PERKS = ['Supporter badge on your profile', 'Your first name on the Hall of Supporters (if you want)', 'Entry into Supporter-only gear giveaways', 'First word on BuckFever, First Cast days and new features', 'You help put rods in kids\' hands and get veterans outdoors'];
 let bootP = null;
 export function boot(force) {
   if (!bootP || force) bootP = api('/api/bootstrap?v28=1').then((j) => { if (j && j.ok) { S.boot = j; S.cms = j.cms || {}; } return S.boot; });
@@ -150,7 +163,7 @@ function paintFooter() {
      <p class="small"><a href="https://www.facebook.com/share/1GqgDcwiEM/" rel="noopener" target="_blank">Wisconsin Outdoors on Facebook</a> · <a href="https://www.facebook.com/share/g/1CFf2qywBZ/" rel="noopener" target="_blank">Facebook group</a></p></div>
    <div><h4>Explore</h4><ul><li><a href="/maps">Maps</a></li><li><a href="/events">Events</a></li><li><a href="/directory">Directory</a></li><li><a href="/tools">Free tools</a></li><li><a href="/dnr-licensing">DNR &amp; licensing</a></li><li><a href="/games">Fish. Hunt. Play.</a></li></ul></div>
    <div><h4>Community</h4><ul><li><a href="/community">Community</a></li><li><a href="/forums">Forums</a></li><li><a href="/kids">Kids &amp; Families</a></li><li><a href="/veterans">Veterans</a></li><li><a href="/buckfever">BuckFever</a></li><li><a href="/volunteer">Volunteer</a></li><li><a href="/live">Live Hub</a></li></ul></div>
-   <div><h4>Businesses</h4><ul><li><a href="/pricing">Plans &amp; pricing</a></li><li><a href="/add-business">Add a business</a></li><li><a href="/claim">Claim a listing</a></li><li><a href="/advertise">Advertise</a></li><li><a href="/sponsors">Sponsors</a></li><li><a href="/shop">Shop</a></li><li><a href="/poppn-productions">Need a website?</a></li></ul></div>
+   <div><h4>Businesses</h4><ul><li><a href="/pricing">Plans &amp; pricing</a></li><li><a href="/add-business">Add a business</a></li><li><a href="/claim">Claim a listing</a></li><li><a href="/advertise">Advertise</a></li><li><a href="/sponsors">Sponsors</a></li><li><a href="/shop">Shop</a></li>${S.boot && S.boot.flags && S.boot.flags.poppn ? '<li><a href="/poppn-productions">Need a website?</a></li>' : ''}</ul></div>
    <div><h4>About</h4><ul><li><a href="/about">About</a></li><li><a href="/feedback">Feedback / contact</a></li><li><a href="/legal/terms">Terms</a></li><li><a href="/legal/privacy">Privacy</a></li><li><a href="/legal/guidelines">Community guidelines</a></li><li><a href="/legal">All policies</a></li></ul></div>
   </div><div class="wrap tiny" style="padding-bottom:20px;opacity:.85">© ${new Date().getFullYear()} Wisconsin Outdoors. Photos: Wisconsin Outdoors unless credited. Map data © OpenStreetMap contributors.</div></footer>`;
 }

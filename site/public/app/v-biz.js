@@ -1,6 +1,6 @@
 // Directory, business pages (Free panel / Starter page / Growth micro-site), add & claim, plans & pricing, Founding Partners,
 // supporters, Business of the Month/Week, advertising, sponsors, Shop, creators, samples, designer, Popp'N, Facebook post requests.
-import { $, $$, esc, attr, S, api, ICON, setMeta, fmtDate, money, store, toast, sheet, closeSheet, needLogin, formData, directions, countyOptions, media, slugify, go, categoryIcon, share } from './app.js';
+import { $, $$, esc, attr, S, api, ICON, setMeta, fmtDate, money, store, toast, sheet, closeSheet, needLogin, formData, directions, countyOptions, media, slugify, go, categoryIcon, share, fundCard, supporterSheet, SUPPORTER_PERKS } from './app.js';
 import { listings, bySlug, bizCard, bizHref, adSlot, head, crumbs, empty, where, pager, arr, markSaved, isSample } from './ui.js';
 
 const CATS = ['Bait & tackle', 'Boats & marinas', 'Camping & RV', 'Cabins & lodging', 'Fishing guides & charters', 'Hunting & archery', 'Outdoor gear', 'Restaurants & supper clubs', 'Kayak & canoe', 'ATV & snowmobile', 'Taxidermy', 'Ranges', 'Creators & podcasts', 'Nonprofits & clubs', 'Other'];
@@ -169,8 +169,11 @@ export async function pricing(main) {
    <h2 class="sec" style="padding-bottom:0">Creators &amp; podcasts</h2><div class="prices">${['creator', 'creator_plus', 'podcast', 'podcast_plus'].map(col).join('')}</div>
    <h2 class="sec" style="padding-bottom:0">Out-of-state businesses</h2><div class="prices">${['oos_starter', 'oos_growth'].map(col).join('')}</div>
    <h2 class="sec" style="padding-bottom:0">Nonprofits &amp; clubs</h2><div class="prices">${col('nonprofit')}</div>
+   <h2 class="sec" style="padding-bottom:0">For outdoors people</h2><div class="prices"><article class="card price"><h3>Wisconsin Outdoors Supporter</h3><p class="small mute">Anyone who loves the Wisconsin outdoors. Joining as a member stays free.</p><div class="amt">$5<span class="small">/mo</span></div><div class="small">or $50/year</div><ul>${SUPPORTER_PERKS.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn" id="supbtn">Become a Supporter</button></article></div>
+   ${fundCard()}
    <section class="sec"><h2>Compare</h2><div class="scrollx"><table class="t"><tr><th>Plan</th><th>Monthly</th><th>Founding</th><th>Photos</th><th>Links</th><th>Video</th><th>Products</th><th>Page</th></tr>${Object.entries(P).filter(([k]) => k !== 'member').map(([k, p]) => `<tr><td>${esc(p.name)}</td><td>${p.cents ? money(p.cents) : 'Free'}</td><td>${p.founder ? money(p.founder) : '—'}</td><td>${p.total ? p.total + ' incl. logo' : '—'}</td><td>${p.links || '—'}</td><td>${p.videos || '—'}</td><td>${p.products || 0}${p.addonMax ? ' + ' + p.addonMax : ''}</td><td>${esc(p.page === 'site' ? 'Micro-site' : p.page === 'none' ? 'Card' : 'Page')}</td></tr>`).join('')}</table></div></section>
    <p><a href="/advertise">Advertising and add-ons</a> · <a href="/founding-partners">Founding Partners</a> · <a href="/legal/refunds">Refund &amp; cancellation policy</a></p></div>`;
+  $('#supbtn').onclick = supporterSheet;
 }
 export async function founding(main) {
   setMeta('Founding Partners', 'The first 50 paid Wisconsin businesses, creators and podcasts.');
@@ -187,7 +190,8 @@ export async function supporters(main) {
    <h2>Sponsors</h2><div class="dir">${sp.map((s) => `<div class="card pad">${s.logo_media_id ? `<img src="${media(s.logo_media_id)}" alt="" style="max-height:70px">` : ''}<b>${esc(s.name)}</b>${s.tier ? `<br><span class="badge">${esc(s.tier)}</span>` : ''}${s.role_text ? `<p class="small">${esc(s.role_text)}</p>` : ''}${s.website ? `<a class="small" href="${attr(s.website)}" target="_blank" rel="noopener">Website</a>` : ''}</div>`).join('') || '<p class="mute">Be the first sponsor.</p>'}</div>
    <h2 class="sec" style="padding-bottom:0">Founding Partners</h2><div class="row">${F.spots.filter((s) => s.name).map((s) => `<span class="badge">#${s.no} ${esc(s.name)}</span>`).join('') || '<span class="mute">Spots are open.</span>'}</div>
    <div class="stack" style="margin-top:18px">${HALL.map(([ic, t, d, bg]) => `<div class="card pad" style="background:${bg};color:#2a2a2a"><h2 style="font-size:20px;margin:0 0 6px;color:#2a2a2a"><span aria-hidden="true">${ic}</span> ${esc(t)}</h2><i>${esc(d)}</i><div class="small" style="margin-top:6px">Contact wisconsinoutdoors88@gmail.com to learn about recognition.</div></div>`).join('')}</div>
-   <p style="margin-top:16px"><a class="btn pri" href="/sponsors">Become a sponsor</a></p></div>`;
+   ${fundCard()}<p style="margin-top:16px"><a class="btn pri" href="/sponsors">Become a sponsor</a> <button class="btn" id="supbtn">Become a Supporter ($5/mo or $50/yr)</button></p></div>`;
+  $('#supbtn').onclick = supporterSheet;
 }
 // Carried over from the live site.
 const HALL = [['🏅', 'Legacy Partners', 'Legacy partners will be recognized here for their long-term support of Wisconsin Outdoors.', '#fff8e6'], ['⚓', 'Veteran Supporters', 'Veteran supporters and veteran hunt program partners will be recognized here.', '#eef3fb'], ['❤️', 'Sponsors & Community Supporters', 'Sponsors and community supporters will be recognized here. BuckFever 2023 prizes were donated by a local taxidermist and a local artist.', '#fbeff0'], ['🌿', 'Conservation Partners', 'Conservation partners, clubs and organizations will be recognized here.', '#eff8ef'], ['👥', 'Volunteers & Ambassadors', 'Community volunteers and Wisconsin Outdoors ambassadors will be recognized here.', '#ecf8f7'], ['🛡', 'Youth Outdoor Supporters', "Supporters of youth outdoor programs, education, First Cast and kids' events will be recognized here.", '#efeffb']];
@@ -225,6 +229,8 @@ export async function sponsors(main) {
   const lv = ((S.boot && S.boot.catalog) || {}).sponsor_levels || [];
   const venmo = (S.cms && S.cms.notice && S.cms.notice.venmo) || '';
   main.innerHTML = `<div class="wrap sec">${crumbs([['Sponsors']])}<h1>Sponsors</h1><p>Sponsorships help pay for kids' gear, veteran outings, community events and BuckFever. Wisconsin Outdoors is not a nonprofit, so sponsorships are not tax-deductible donations.</p>
+   ${((S.boot && S.boot.sponsors) || []).length ? `<h2 style="font-size:20px">Thank you to our sponsors</h2><div class="dir" style="margin-bottom:14px">${S.boot.sponsors.map((x) => { const l = listings().find((y) => y.id === x.listing_id || y.name === x.name); return `<a class="card pad" style="display:block;text-decoration:none;color:inherit;border-color:var(--blaze)" href="${l && l.page && l.page !== 'none' ? attr(bizHref(l)) : attr(x.website || '/supporters')}">${x.logo_media_id ? `<img src="${media(x.logo_media_id)}" alt="" style="max-height:60px">` : l && l.logo_media_id ? `<img src="${media(l.logo_media_id)}" alt="" style="max-height:60px;border-radius:8px">` : ''}<b style="display:block">${esc(x.name)}</b><span class="small">${esc(x.tier || 'Sponsor')}</span>${x.role_text ? `<p class="small" style="margin:4px 0 0">${esc(x.role_text)}</p>` : ''}</a>`; }).join('')}</div>` : ''}
+   ${fundCard()}
    <div class="prices">${lv.map((l) => `<article class="card price"><h3>${esc(l.name)}</h3><div class="amt">${esc(l.price)}</div><ul>${l.gets.map((g) => `<li>${esc(g)}</li>`).join('')}</ul><button class="btn" data-sp="${attr(l.key)}">Become a ${esc(l.name)} sponsor</button></article>`).join('')}</div>
    ${venmo ? `<p class="small mute" style="margin-top:14px">Prefer to chip in a little? Venmo ${esc(venmo)}. Totally optional.</p>` : ''}<p><a href="/supporters">See our supporters</a></p></div>`;
   $$('[data-sp]').forEach((b) => b.onclick = () => { const s = sheet(`<h2>Sponsorship</h2><form id="spf" class="stack"><label class="f">Name or business<input class="field" name="name" required></label><label class="f">Email<input class="field" type="email" name="email" required></label><label class="f">Message<textarea class="field" name="message"></textarea></label><button class="btn pri">Send</button><p class="err" id="spe"></p></form>`); $('#spf', s).onsubmit = async (e) => { e.preventDefault(); const j = await api('/api/submit', { method: 'POST', body: { kind: 'sponsor', fields: { ...formData(e.target), level: b.dataset.sp } } }); if (j.ok) { closeSheet(); toast('Thank you! We\'ll email you.'); } else $('#spe', s).textContent = j.error; }; });
@@ -286,6 +292,7 @@ export async function designer(main) {
   paint();
 }
 export async function poppn(main) {
+  if (!(S.boot && S.boot.flags && S.boot.flags.poppn)) { setMeta('Page not found'); main.innerHTML = '<div class="wrap sec narrow"><h1>This page isn\'t open yet</h1><p><a class="btn" href="/more">See everything on Wisconsin Outdoors</a></p></div>'; return; }
   setMeta('Need a website?', 'Popp\'N Productions member discounts.');
   main.innerHTML = `<div class="wrap sec narrow">${crumbs([['Need a website?']])}<h1>Need a website?</h1><p>Popp'N Productions helps Wisconsin outdoor businesses with video, social media, websites and search (SEO). Wisconsin Outdoors partners get member discounts.</p>
    <div class="card pad stack"><b>What they do</b><ul><li>Promotional and event video</li><li>Social media setup and content</li><li>Websites and search visibility</li></ul><a class="btn pri" href="/feedback?kind=poppn">Ask about a discount</a></div>

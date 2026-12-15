@@ -1,5 +1,5 @@
 // More, About, Feedback/contact, Policies (production wording, unchanged), owner-made pages, offline.
-import { $, esc, attr, S, api, ICON, setMeta, formData, toast } from './app.js';
+import { $, esc, attr, S, api, ICON, setMeta, formData, toast, fundCard } from './app.js';
 import { crumbs } from './ui.js';
 
 const paras = (t) => String(t || '').split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -8,7 +8,7 @@ export async function more(main) {
   const G = [['Discover', [['Explore', '/explore', 'north'], ['Maps', '/maps', 'map'], ['Events', '/events', 'events'], ['Directory', '/directory', 'dir'], ['Search', '/search', 'search']]],
     ['Plan', [['Free tools', '/tools', 'tools'], ['Road-trip planner', '/tools/road-trip', 'map'], ['Conditions', '/tools/conditions', 'sun'], ['Packing list', '/tools/packing', 'pack'], ['DNR & licensing', '/dnr-licensing', 'rules']]],
     ['Community', [['Community', '/community', 'post'], ['Forums', '/forums', 'msg'], ['Kids & Families', '/kids', 'kids'], ['Veterans', '/veterans', 'flag'], ['Volunteer', '/volunteer', 'heart'], ['BuckFever', '/buckfever', 'hunt'], ['Live Hub', '/live', 'live'], ['Badges', '/badges', 'award'], ['Games', '/games', 'games']]],
-    ['Businesses', [['Plans & pricing', '/pricing', 'biz'], ['Add a business', '/add-business', 'biz'], ['Claim a listing', '/claim', 'check'], ['Founding Partners', '/founding-partners', 'award'], ['Business of the Month', '/business-of-the-month', 'award'], ['Advertise', '/advertise', 'flag'], ['Sponsors', '/sponsors', 'heart'], ['Shop', '/shop', 'shop'], ['Creators & podcasts', '/creators', 'live'], ['Samples', '/samples', 'book'], ['Need a website?', '/poppn-productions', 'tools'], ['Post on our Facebook', '/facebook-post', 'share']]],
+    ['Businesses', [['Plans & pricing', '/pricing', 'biz'], ['Add a business', '/add-business', 'biz'], ['Claim a listing', '/claim', 'check'], ['Founding Partners', '/founding-partners', 'award'], ['Business of the Month', '/business-of-the-month', 'award'], ['Advertise', '/advertise', 'flag'], ['Sponsors', '/sponsors', 'heart'], ['Shop', '/shop', 'shop'], ['Creators & podcasts', '/creators', 'live'], ['Samples', '/samples', 'book'], ...(S.boot && S.boot.flags && S.boot.flags.poppn ? [['Need a website?', '/poppn-productions', 'tools']] : []), ['Post on our Facebook', '/facebook-post', 'share']]],
     ['About', [['About', '/about', 'book'], ['Supporters', '/supporters', 'heart'], ['Feedback & contact', '/feedback', 'msg'], ['Policies', '/legal', 'rules']]]];
   const c = S.cms.more || {};
   main.innerHTML = `<div class="wrap sec">${crumbs([['More']])}<h1>${esc(c.title || 'More')}</h1>${c.body ? paras(c.body) : ''}${G.map(([g, L]) => `<section class="sec" style="padding-bottom:4px"><h2 style="font-size:20px">${g}</h2><div class="toolgrid">${L.map(([t, h, i]) => `<a class="card tool" href="${h}"><span class="ic">${ICON[i] || ''}</span><span><b>${esc(t)}</b></span></a>`).join('')}</div></section>`).join('')}
@@ -25,6 +25,7 @@ export async function about(main) {
    <p>Wisconsin Outdoors is still growing. Community participation, local knowledge, responsible businesses and honest feedback will help shape what it becomes.</p>
    <p><b>Everything outdoors in Wisconsin. Everyone is invited.</b></p>
    <figure style="margin:0 0 14px"><img src="/img/owner/owner-9.jpg" alt="Sunset over a Wisconsin marsh" style="width:100%;border-radius:14px;display:block"><figcaption class="small mute">Photo: Wisconsin Outdoors</figcaption></figure>
+   ${fundCard()}
    <h2>What we stand for</h2><ul><li>Wisconsin first: local places, local businesses, local people.</li><li>Safe and kind: a person reviews reports, and kids are protected.</li><li>Honest: paid spots are labeled, and official DNR rules always come first.</li><li>Your data is not for sale.</li></ul>`}
    <p><a class="btn pri" href="/join">Join free</a> <a class="btn" href="/directory">Browse the directory</a> <a class="btn" href="/maps">Explore the maps</a> <a class="btn ghost" href="/feedback">Contact us</a> <a class="btn ghost" href="/supporters">Our supporters</a></p></div>`;
 }

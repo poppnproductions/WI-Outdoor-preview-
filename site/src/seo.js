@@ -56,7 +56,7 @@ export async function sitemap(env) {
   try { await ensureSlugs(db); } catch {}
   const urls = [[SITE + '/', 'daily', '1.0']];
   const { STATIC_PAGES } = await import('./pages.js');
-  for (const k of Object.keys(STATIC_PAGES)) { if (k === '/' || /^\/(login|join|search)$/.test(k)) continue; urls.push([SITE + k, /events|community|forums/.test(k) ? 'daily' : 'weekly', '0.8']); }
+  for (const k of Object.keys(STATIC_PAGES)) { if (k === '/' || /^\/(login|join|search|poppn-productions)$/.test(k)) continue; urls.push([SITE + k, /events|community|forums/.test(k) ? 'daily' : 'weekly', '0.8']); }
   const own = await ownerPlans(db);
   const { results: L } = await db.prepare(`SELECT id,slug,plan,county,category,out_of_state,updated_at FROM listings WHERE status='published' AND slug IS NOT NULL LIMIT 20000`).all();
   const counties = new Set(), cats = new Set();

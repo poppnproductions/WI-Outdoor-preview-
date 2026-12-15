@@ -172,9 +172,9 @@ const POPPN_SERVICES = [
 ].map(([title, text]) => ({ title, text }));
 SCHEMA_STEPS.push(async function seedPoppn(db) {
   const n = nowIso();
-  // Seeded like Critters/716: complete, visible, Unclaimed, no owner account, not a Founding Partner. Oshkosh only (no street address).
+  // Seeded hidden (Melissa turns it on with the admin switch "Show Popp'N Productions"). Complete, Unclaimed, no owner account, not a Founding Partner. Oshkosh only (no street address).
   await db.prepare(`INSERT OR IGNORE INTO listings (id,name,category,town,county,lat,lon,website,description,source,status,claimed,plan,map_pin,services,links,origin,tagline,slug,created_at,updated_at)
-     VALUES ('wo-poppn','Popp''N Productions','Media production, creative consulting and digital services','Oshkosh','Winnebago',44.02,-88.54,'https://poppnproductions.com',?,'manual','published',0,'growth','area',?,?,'admin',
+     VALUES ('wo-poppn','Popp''N Productions','Media production, creative consulting and digital services','Oshkosh','Winnebago',44.02,-88.54,'https://poppnproductions.com',?,'manual','hidden',0,'growth','area',?,?,'admin',
      'Media, creative consulting and digital systems for Wisconsin businesses','poppn-productions',?,?)`)
     .bind(POPPN_DESC, JSON.stringify(POPPN_SERVICES), JSON.stringify([]), n, n).run();
   await db.prepare(`INSERT OR IGNORE INTO meta (k,v) VALUES ('poppn_contact','hello@poppnproductions.com')`).run();

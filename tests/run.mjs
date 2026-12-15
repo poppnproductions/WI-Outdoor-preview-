@@ -1558,11 +1558,19 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
   const pn = await DB.prepare(`SELECT * FROM listings WHERE id='wo-poppn'`).first();
   ok(pn && pn.claimed === 0 && pn.plan === 'growth' && pn.town === 'Oshkosh' && !pn.address && pn.website === 'https://poppnproductions.com' && !pn.owner_email, "v27.1: Popp'N Productions is seeded complete, Unclaimed, Oshkosh only, no owner attached");
   ok(!(await DB.prepare(`SELECT 1 FROM accounts WHERE listing_id='wo-poppn'`).first()), "v27.1: Popp'N is not a paid Founding spot and has no account until claimed");
-  const pnb = boot.listings.find((l) => l.id === 'wo-poppn');
-  ok(pnb && pnb.page === 'site' && !pnb.claimed, "v27.1: Popp'N shows its full Growth page publicly with Claim this listing");
+  ok(pn.status === 'hidden' && !boot.listings.find((l) => l.id === 'wo-poppn') && !boot.flags.poppn, "V28: Popp'N is hidden until Melissa turns on the admin switch");
+  ok(!(await T('/api/search?q=popp')).j.groups.find((g) => g.key === 'businesses').items.some((i) => /Popp/.test(i.title)), "V28: hidden Popp'N does not show in search");
+  ok((await A('/api/moderation/flags', { method: 'POST', body: { show_poppn: true } })).j.ok, "V28: owner can turn the Popp'N switch on");
+  ok((await DB.prepare(`SELECT status FROM listings WHERE id='wo-poppn'`).first()).status === 'published', "V28: the switch publishes the Popp'N listing (nothing deleted)");
+  const boot2 = (await T('/api/bootstrap')).j;
+  const pnb = boot2.listings.find((l) => l.id === 'wo-poppn');
+  ok(boot2.flags.poppn && pnb && pnb.page === 'site' && !pnb.claimed, "v27.1: Popp'N shows its full Growth page publicly with Claim this listing (once switched on)");
   // search (19.3)
   const sr = (await T('/api/search?q=popp')).j;
   ok(sr.ok && sr.groups.find((g) => g.key === 'businesses').items.some((i) => /Popp/.test(i.title)), 'v27.1: global search finds businesses');
+  await A('/api/moderation/flags', { method: 'POST', body: { show_poppn: false } });
+  ok((await DB.prepare(`SELECT status FROM listings WHERE id='wo-poppn'`).first()).status === 'hidden', "V28: switching Popp'N off hides it again");
+  await A('/api/moderation/flags', { method: 'POST', body: { show_poppn: true } });
   const sr2 = (await T('/api/search?q=winnebago')).j;
   ok(sr2.groups.find((g) => g.key === 'counties').items.length === 1 && sr2.groups.length === 8, 'v27.1: search returns grouped results (counties, places, events, posts, tools...)');
   ok((await T('/api/search?q=fish')).j.groups.find((g) => g.key === 'activities').items.length >= 1, 'v27.1: search finds activities');

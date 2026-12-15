@@ -42,6 +42,7 @@ const KINDS = {
   general: ['General message', ['message']],
   notify: ['Tell me when accounts open', ['email']],
   decal: ['Decal order request', ['name', 'email']],
+  supporter: ['Supporter membership request ($5/mo or $50/yr)', ['name', 'email', 'agree']],
   // Someone wants a post shared on the Wisconsin Outdoors Facebook page. Needs consent + typed signature.
   fbpost: ['Post for our Facebook page', ['name', 'email', 'post_text', 'consent_rights', 'consent_use', 'signature']],
   registration: ['New registration', ['name']],
@@ -277,7 +278,7 @@ async function bootstrap(env) {
     activities: ACTIVITIES, tools: TOOLS,
     ai: await aiStatus(env, settings).then((x) => ({ on: x.connected && x.enabled && !x.killed && x.member_helpers })).catch(() => ({ on: false })),
     styles: { templates: TEMPLATES, themes: THEMES, options: STYLE_OPTIONS },
-    flags: { feed: settings.feature_feed !== '0', dm: settings.feature_dm !== '0' && settings.messaging_kill !== '1', bizmsg: settings.feature_bizmsg !== '0' && settings.messaging_kill !== '1' },
+    flags: { poppn: settings.show_poppn === '1', feed: settings.feature_feed !== '0', dm: settings.feature_dm !== '0' && settings.messaging_kill !== '1', bizmsg: settings.feature_bizmsg !== '0' && settings.messaging_kill !== '1' },
     ga: /^G-[A-Z0-9]{4,14}$/.test(settings.ga_id || '') ? settings.ga_id : '',
     ga_since: /^G-[A-Z0-9]{4,14}$/.test(settings.ga_id || '') ? (settings.ga_since || '') : '',
   };

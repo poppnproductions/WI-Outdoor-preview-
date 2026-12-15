@@ -5,7 +5,7 @@
 
 import { json, nowIso, randomId, clean, getSettings, recordDecision, notifyMember } from '../../shared/core.js';
 
-const FLAG_KEYS = ['feature_feed', 'feature_dm', 'feature_bizmsg', 'messaging_kill', 'dm_require_verified', 'feed_require_verified'];
+const FLAG_KEYS = ['feature_feed', 'feature_dm', 'feature_bizmsg', 'messaging_kill', 'dm_require_verified', 'feed_require_verified', 'show_poppn'];
 const WAITING = `status='active' AND reviewed_at IS NULL AND email_verified=0`;
 const isOwner = (who) => who.role !== 'staff';
 const can = (who, perm) => isOwner(who) || !!(who.perms && who.perms[perm]);
@@ -60,6 +60,8 @@ export async function moderationApi(req, env, url, who) {
       const v = b[k] ? '1' : '0';
       if (s[k] !== v) changes[k] = [s[k], v];
       await db.prepare(`INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`).bind(k, v).run();
+      // The Popp'N switch also shows/hides the Popp'N Productions listing itself (never deletes it).
+      if (k === 'show_poppn') await db.prepare(`UPDATE listings SET status=?, updated_at=? WHERE id='wo-poppn' AND status IN ('published','hidden')`).bind(v === '1' ? 'published' : 'hidden', new Date().toISOString()).run();
     }
     if ('ai_business_replies' in b && b.ai_business_replies) return { ok: false, error: 'Automatic AI business replies are not available in this version. They stay off.' };
     return { ok: true, message: b.messaging_kill ? 'All new messages are stopped. Existing conversations are kept.' : 'Saved.', _audit: { changes, reason: clean(b._reason, 300) || null } };
