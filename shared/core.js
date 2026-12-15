@@ -1,7 +1,7 @@
 // Wisconsin Outdoors: code shared by the public site worker and the private admin worker.
 // Plain JavaScript, no outside packages. Both workers use the same D1 database (binding name: DB).
 
-export const SCHEMA_VERSION = 15;   // V28: add-only tables/columns in site/src/v28.js
+export const SCHEMA_VERSION = 16;   // V28: add-only tables/columns in site/src/v28.js (16 = curated audience tags)
 
 // Every table the site uses. Safe to run many times ("IF NOT EXISTS").
 export const SCHEMA = [
@@ -757,7 +757,7 @@ export const isEmail = (s) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(s 
 
 // Public columns only. Keep owner_email and private_notes out of this list.
 export const PUBLIC_LISTING_COLS =
-  'id,name,category,town,county,address,lat,lon,website,phone,facebook,description,source,license,claimed,plan,founding,out_of_state,veteran,usa_made,image_media_id,gallery,logo_media_id,hours,videos,products,reviews_url,template,theme,tagline,map_pin,style,links,slug,services,faq,section_order,seo_title,seo_desc,origin,updated_at';
+  'id,name,category,town,county,address,lat,lon,website,phone,facebook,description,source,license,claimed,plan,founding,out_of_state,veteran,usa_made,image_media_id,gallery,logo_media_id,hours,videos,products,reviews_url,template,theme,tagline,map_pin,style,links,slug,services,faq,section_order,seo_title,seo_desc,origin,audience,updated_at';
 
 
 // ---------- passwords (never stored as typed) ----------

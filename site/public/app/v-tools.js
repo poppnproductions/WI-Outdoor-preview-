@@ -25,12 +25,14 @@ const ACT = {
   ranges: { t: 'Ranges & archery', layers: ['range'], cats: /archery|range|shoot/i, text: 'Public and private shooting and archery ranges.' },
   parks: { t: 'State parks', layers: ['park'], cats: /park/i, text: 'Wisconsin state parks, forests and natural areas.' },
   wildlife: { t: 'Wildlife watching', layers: ['park', 'trail'], cats: /nature|wildlife/i, text: 'Quiet places to see eagles, cranes, deer and more.' },
-  kids: { t: 'Kids & families', layers: ['park', 'fish'], cats: /./, family: true, text: 'Easy, family-friendly places: piers, parks and short trails.' },
-  accessible: { t: 'Accessible outdoors', layers: ['park', 'fish', 'boat'], cats: /./, text: 'Look for accessible piers, paved trails and adaptive programs. Call ahead to confirm access details.' },
+  kids: { t: 'Kids & families', layers: ['park', 'fish'], tag: 'family', text: 'Easy, family-friendly places: piers, parks and short trails.' },
+  accessible: { t: 'Accessible outdoors', layers: [], tag: 'accessible', text: 'Look for accessible piers, paved trails and adaptive programs. Call ahead to confirm access details.' },
 };
 const placeLayer = (p) => String(p.layer || '').toLowerCase();
-function actPlaces(a) { const P = places(); return P.filter((p) => a.layers.some((l) => placeLayer(p).includes(l)) && (!a.counties || a.counties.includes(p.county))); }
-function actBiz(a) { return listings().filter((l) => a.cats.test(l.category || '') && (!a.counties || a.counties.includes(l.county))); }
+// Curated audience tags (set in admin): Kids & families and Accessible never use broad category matching.
+export const hasTag = (x, t) => { try { return (Array.isArray(x.audience) ? x.audience : JSON.parse(x.audience || '[]')).includes(t); } catch { return false; } };
+function actPlaces(a) { const P = places(); return P.filter((p) => (a.layers.some((l) => placeLayer(p).includes(l)) || (a.tag && hasTag(p, a.tag))) && (!a.counties || a.counties.includes(p.county))); }
+function actBiz(a) { return listings().filter((l) => (a.tag ? hasTag(l, a.tag) : a.cats.test(l.category || '')) && (!a.counties || a.counties.includes(l.county))); }
 
 export async function explore(main) {
   setMeta('Explore Wisconsin', 'Explore Wisconsin by activity and region.');
@@ -341,17 +343,21 @@ const TOOLS = {
     });
   },
   async 'this-weekend'(box) {
-    const now = new Date(), d = now.getDay(), fri = new Date(now); fri.setDate(now.getDate() + (d === 6 ? -1 : d === 0 ? -2 : 5 - d));
+    const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), d = now.getDay(), fri = new Date(now); fri.setDate(now.getDate() + (d === 6 ? -1 : d === 0 ? -2 : 5 - d));
     const sun = new Date(fri); sun.setDate(fri.getDate() + 2);
-    const a = fri.toISOString().slice(0, 10), b = sun.toISOString().slice(0, 10);
+    const ymd = (x) => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    const a = ymd(fri), b = ymd(sun);
     const f = { county: '', act: '', free: false, family: false };
     const paint = () => {
-      const E = events().filter((e) => String(e.starts).slice(0, 10) <= b && String(e.ends || e.starts).slice(0, 10) >= a && (!f.county || e.county === f.county) && (!f.act || new RegExp(f.act, 'i').test((e.category || '') + ' ' + e.title)) && (!f.free || e.admission === 'free') && (!f.family || /kid|family|youth|free fishing/i.test(e.title + ' ' + (e.category || ''))));
-      $('#wl').innerHTML = E.length ? E.map((e) => eventCard(e).replace('</article>', `<div class="row" style="padding:0 14px 12px"><a class="btn sm ghost" href="${attr(gcal(e))}" target="_blank" rel="noopener">+ Google Calendar</a><a class="btn sm ghost" href="/api/events.ics" data-native>+ Apple/Outlook</a></div></article>`)).join('') : empty('Nothing matches this weekend yet.', '<a class="btn" href="/events#add">Add an event</a>');
+      const E0 = events().filter((e) => String(e.starts).slice(0, 10) <= b && String(e.ends || e.starts).slice(0, 10) >= a && (!f.county || e.county === f.county) && (!f.act || new RegExp(f.act, 'i').test((e.category || '') + ' ' + e.title)) && (!f.free || e.admission === 'free') && (!f.family || /kid|family|youth|free fishing/i.test(e.title + ' ' + (e.category || ''))));
+      const long = (e) => { const st = String(e.starts).slice(0, 10), en = String(e.ends || e.starts).slice(0, 10); return st < a && (Date.parse(en) - Date.parse(st)) / 864e5 > 6; };
+      const E = E0.filter((e) => !long(e)), SEAS = E0.filter(long);
+      $('#ws').innerHTML = SEAS.length ? `<h3 style="font-size:18px;margin:18px 0 6px">Seasons open this weekend</h3><ul class="card pad" style="margin:0;padding-left:30px">${SEAS.map((e) => `<li><a href="/events/${attr(e.id)}">${esc(e.title)}</a> <span class="small mute">open now, through ${esc(fmtDate(e.ends, { month: 'short', day: 'numeric' }))}</span></li>`).join('')}</ul><p class="small mute">Season dates are from the Wisconsin DNR. Always check the <a href="https://dnr.wisconsin.gov/topic/hunt/regulations" target="_blank" rel="noopener">official regulations</a>.</p>` : '';
+      $('#wl').innerHTML = E.length ? E.map((e) => eventCard(e).replace('</article>', `<div class="row" style="padding:0 14px 12px"><a class="btn sm ghost" href="${attr(gcal(e))}" target="_blank" rel="noopener">+ Google Calendar</a><a class="btn sm ghost" href="/api/events.ics" data-native>+ Apple/Outlook</a></div></article>`)).join('') : empty('No dated events on the calendar for this weekend yet. Seasons that are open are listed below.', '<a class="btn" href="/events#add">Add an event</a>');
     };
     box.innerHTML = `<p><b>${esc(fmtDate(a + 'T12:00', { weekday: 'long', month: 'long', day: 'numeric' }))} – ${esc(fmtDate(b + 'T12:00', { weekday: 'long', month: 'long', day: 'numeric' }))}</b></p>
      <div class="filters card pad"><select class="field" id="wc" aria-label="County">${countyOptions('', 'Any county')}</select><select class="field" id="wa" aria-label="Activity"><option value="">Any activity</option><option>Fishing</option><option>Hunting</option><option>Camping</option><option>Trail</option><option>Paddl</option><option>Snow</option></select>
-     <label class="check"><input type="checkbox" id="wf"> Free only</label><label class="check"><input type="checkbox" id="wk"> Family-friendly</label></div><div class="stack" id="wl" style="margin-top:12px"></div>
+     <label class="check"><input type="checkbox" id="wf"> Free only</label><label class="check"><input type="checkbox" id="wk"> Family-friendly</label></div><div class="stack" id="wl" style="margin-top:12px"></div><div id="ws"></div>
      <p class="src">From the Wisconsin Outdoors calendar (updated ${esc(fmtDate(S.boot.generated, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Plans change: confirm with the organizer.</p>`;
     $('#wc').onchange = (e) => { f.county = e.target.value; paint(); }; $('#wa').onchange = (e) => { f.act = e.target.value; paint(); };
     $('#wf').onchange = (e) => { f.free = e.target.checked; paint(); }; $('#wk').onchange = (e) => { f.family = e.target.checked; paint(); };
@@ -604,7 +610,7 @@ async function roadTrip(box) {
      ${trip.items.length > 1 ? `<p class="small">Estimated driving: about <b>${e.mi} miles</b>, roughly <b>${e.hrs} hours</b> (an estimate from straight-line distance; real roads differ).</p><p><a class="btn" target="_blank" rel="noopener" href="${attr(routeUrl(trip.items))}">${ICON.map} Turn-by-turn directions</a></p>` : ''}
      <div class="card pad" style="margin-top:12px"><h3>Printable planner (free)</h3><p class="small mute">A branded PDF with a cover page, your days and stops, one map page, a packing list and note pages you can fill in on screen. Extra map pages and premium planners will be in the Shop later.</p>
       <div class="row"><label class="check"><input type="checkbox" id="bw"> Black &amp; white</label><label class="check"><input type="checkbox" id="pk" checked> Packing list</label><label class="check"><input type="checkbox" id="nt" checked> Note pages</label></div>
-      <div class="row" style="margin-top:8px"><button class="btn pri" id="pdf">Preview &amp; download planner</button>${S.me ? `<button class="btn" id="sv">${trip.id ? 'Save changes' : 'Save trip'}</button>${trip.id ? `<button class="btn ghost" data-share="/trip/${attr(trip.id)}" data-title="${attr(trip.name)}">${ICON.share} Share</button>` : ''}` : '<a class="btn" href="/login?next=/tools/road-trip">Log in to save and share</a>'}<button class="btn ghost" id="new">Start over</button></div></div>
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="pdf">${trip.items.length ? 'Preview &amp; download planner' : 'Download a blank planner template'}</button>${S.me ? `<button class="btn" id="sv">${trip.id ? 'Save changes' : 'Save trip'}</button>${trip.id ? `<button class="btn ghost" data-share="/trip/${attr(trip.id)}" data-title="${attr(trip.name)}">${ICON.share} Share</button>` : ''}` : '<a class="btn" href="/login?next=/tools/road-trip">Log in to save and share</a>'}<button class="btn ghost" id="new">Start over</button></div></div>
      <p class="small mute">Your plan saves on this device as you go.</p>`;
     $('#tn').onchange = (e) => { trip.name = e.target.value; save(); };
     $('#tm').onchange = (e) => { trip.mode = e.target.value; save(); paint(); };
@@ -625,6 +631,9 @@ async function roadTrip(box) {
       const items = trip.items, D = days(), byDay = Array.from({ length: D }, (_, d) => items.filter((s) => (s.day || 1) === d + 1));
       const when = (d) => trip.start ? fmtDate(new Date(new Date(trip.start + 'T12:00').getTime() + d * 864e5), { weekday: 'long', month: 'long', day: 'numeric' }) : 'Day ' + (d + 1);
       const stopItems = (L) => L.flatMap((s) => [{ text: `${items.indexOf(s) + 1}. ${s.name}${s.type === 'manual' ? ' (added by you)' : ''}`, bold: true }, { text: s.sub || '', mute: true }, ...(s.note ? [{ text: 'Note: ' + s.note }] : []), ...(s.lat != null ? [{ text: `Directions: google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`, mute: true, size: 9 }] : []), { text: '', gap: 6 }]);
+      if (!items.length) return previewPdf({ title: 'Wisconsin trip planner (blank template)', subtitle: 'No stops picked yet. Fill it in on screen or print it.', color: !$('#bw').checked, fields: true,
+        sections: [{ heading: 'Trip details', items: [{ field: 'Trip name' }, { field: 'Dates' }, { field: 'Who is going' }, { field: 'Emergency contact' }] }, ...Array.from({ length: Math.min(D, 3) }, (_, d) => ({ heading: 'Day ' + (d + 1), items: [{ field: 'Where we are going', lines: 2 }, { field: 'Launch, park or trail', lines: 2 }, { field: 'Food and gas stops', lines: 2 }] })),
+          { heading: 'Packing list', items: ['License(s)', 'Water and snacks', 'Rain gear and layers', 'First-aid kit', 'Phone charger', 'Life jackets', 'Sunscreen and bug spray', 'Map / directions'].map((t) => ({ check: false, text: t })) }, { heading: 'Notes', items: [{ field: 'Notes', lines: 12 }] }], filename: 'wisconsin-trip-planner-blank.pdf' });
       previewPdf({ title: trip.name, subtitle: `${MODES[trip.mode][0]} · ${items.length} stops${trip.start ? ' · starts ' + fmtDate(trip.start + 'T12:00') : ''}`, color: !$('#bw').checked, fields: true, mapStops: items,
         sections: [{ heading: 'Trip details', items: [{ field: 'Dates', value: trip.start || '' }, { field: 'Who is going' }, { field: 'Emergency contact' }, ...(items.length > 1 ? [{ text: `Estimated driving: about ${est().mi} miles (${est().hrs} hours). Estimate only.`, mute: true }] : [])] },
           ...(D > 1 ? byDay.map((L, d) => ({ heading: when(d), items: L.length ? stopItems(L) : [{ field: 'Plans for this day', lines: 3 }] })) : [{ heading: 'Stops', items: stopItems(items) }]),

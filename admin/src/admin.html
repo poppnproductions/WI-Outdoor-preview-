@@ -603,6 +603,7 @@ async function openListingEditor(id){
     <label class="full">Short tagline (one line under their name)<input data-lf="tagline" maxlength="120" value="${esc(l.tagline||"")}"></label>
     <label class="full">Description<textarea data-lf="description" rows="4">${esc(l.description||"")}</textarea></label>
     ${chk("claimed","Claimed (owner verified)")}${chk("veteran","Veteran-owned")}${chk("usa_made","USA-made")}${chk("out_of_state","Out of state")}
+    ${(()=>{let a=[];try{a=JSON.parse(l.audience||"[]")}catch(e){}return `<div class="full"><b>Show on curated pages</b> <span class="small muted">(only checked businesses appear on these pages)</span><br><label class="row" style="font-weight:600"><input type="checkbox" data-lf="aud_family" ${a.includes("family")?"checked":""} style="width:auto"> Kids &amp; families (family-safe)</label><label class="row" style="font-weight:600"><input type="checkbox" data-lf="aud_accessible" ${a.includes("accessible")?"checked":""} style="width:auto"> Accessible outdoors</label></div>`})()}
     <label>Owner email (private)<input data-lf="owner_email" value="${esc(l.owner_email||"")}"></label>
     <label class="full">Private notes (only you see these)<textarea data-lf="private_notes" rows="2">${esc(l.private_notes||"")}</textarea></label>
 
@@ -640,7 +641,7 @@ document.addEventListener("click",async e=>{
   if(rm){const k=rm.dataset.ledrm;readProducts();if(k==="logo")LED.logo=null;else if(k[0]==="g")LED.gallery.splice(+k.slice(1),1);else if(k[0]==="v")LED.videos=LED.videos.filter(v=>v!==k.slice(1));else if(k[0]==="p")LED.products.splice(+k.slice(1),1);drawLed();return}
   const sv=e.target.closest("[data-ledsave]");if(!sv)return;
   readProducts();const body={};
-  document.querySelectorAll("#led [data-lf]").forEach(i=>body[i.dataset.lf]=i.type==="checkbox"?i.checked:i.value);
+  document.querySelectorAll("#led [data-lf]").forEach(i=>body[i.dataset.lf]=i.type==="checkbox"?i.checked:i.value);if("aud_family" in body||"aud_accessible" in body){body.audience=JSON.stringify([body.aud_family&&"family",body.aud_accessible&&"accessible"].filter(Boolean));delete body.aud_family;delete body.aud_accessible}
   if(!body.name.trim()){toast("Business name is required");return}
   const t=document.querySelector('#led input[name="ltpl"]:checked'),c=document.querySelector('#led input[name="lthm"]:checked');
   body.template=t?t.value:"";body.theme=c?c.value:"";
@@ -847,7 +848,7 @@ function drawOrd24(){const ol=document.getElementById("l24ord");if(!ol||!LED24)r
   ol.innerHTML=LED24.order.map((k,i)=>`<li class="row between" style="gap:6px"><span>${esc((SECT24.find(s=>s[0]===k)||[k,k])[1])}</span><span class="row" style="gap:4px"><button type="button" class="q" data-l24mv="${i}" data-d="-1" aria-label="Move up">↑</button><button type="button" class="q" data-l24mv="${i}" data-d="1" aria-label="Move down">↓</button></span></li>`).join("")}
 // Everything in the editor, as the server expects it (same as Save).
 function body24(){readProducts();const body={};
-  document.querySelectorAll("#led [data-lf]").forEach(i=>body[i.dataset.lf]=i.type==="checkbox"?i.checked:i.value);
+  document.querySelectorAll("#led [data-lf]").forEach(i=>body[i.dataset.lf]=i.type==="checkbox"?i.checked:i.value);if("aud_family" in body||"aud_accessible" in body){body.audience=JSON.stringify([body.aud_family&&"family",body.aud_accessible&&"accessible"].filter(Boolean));delete body.aud_family;delete body.aud_accessible}
   const t=document.querySelector('#led input[name="ltpl"]:checked'),c=document.querySelector('#led input[name="lthm"]:checked');body.template=t?t.value:"";body.theme=c?c.value:"";
   body.gallery=LED.gallery;body.logo_media_id=LED.logo||"";
   body.videos=LED.videos.filter(v=>/^m_/.test(v)).concat(($("#ledvidlinks")||{value:""}).value.split("\n").map(x=>x.trim()).filter(Boolean));

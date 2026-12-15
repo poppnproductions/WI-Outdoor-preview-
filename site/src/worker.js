@@ -236,7 +236,7 @@ async function bootstrap(env) {
     currentAd(db, weekSlotFor(now)),
     currentAd(db, monthSlotFor(now)),
   ]);
-  const places = await db.prepare(`SELECT id,name,layer,county,lat,lon,description,website FROM places WHERE status='published' LIMIT 6000`).all();
+  const places = await db.prepare(`SELECT id,name,layer,county,lat,lon,description,website,audience FROM places WHERE status='published' LIMIT 6000`).all();
   // Founding Partner spots for the public numbers grid: which numbers are taken, and the business name when it has a public listing.
   const spots = await db.prepare(`SELECT a.founding_no AS no, l.name AS name, l.id AS id FROM accounts a LEFT JOIN listings l ON l.id=a.listing_id AND l.status='published'
      WHERE a.founding=1 AND a.status!='deleted' AND a.type IN ('business','creator','podcast') AND a.billing NOT IN ('comped','free','never') AND a.founding_no IS NOT NULL ORDER BY a.founding_no`).all();

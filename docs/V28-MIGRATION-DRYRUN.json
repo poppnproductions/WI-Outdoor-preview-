@@ -278,7 +278,7 @@
    "table": "meta",
    "id": "schema",
    "diff": [
-    "v: 10 → 15"
+    "v: 10 → 16"
    ]
   },
   {
@@ -293,7 +293,7 @@
    "id": "wo-716reaper",
    "diff": [
     "origin: null → admin",
-    "comp: null → {\"by\":\"owner\",\"start\":\"2026-12-14\",\"unti"
+    "comp: null → {\"by\":\"owner\",\"start\":\"2026-12-15\",\"unti"
    ]
   },
   {

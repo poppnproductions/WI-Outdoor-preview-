@@ -69,7 +69,12 @@ export async function makePdf({ title, subtitle = '', sections = [], color = tru
     }
     y -= 10;
   }
-  if (mapStops && mapStops.length) drawMapPage(newPage(), mapStops, { bold, font, green, orange, ink, mute, rgb, W, H, M });
+  if (mapStops && mapStops.length) {
+    let roadImg = null;
+    const pts = mapStops.filter((x) => x.lat != null && x.lon != null);
+    if (pts.length) { try { const jpg = await roadMap(pts, 1008, 860); if (jpg) roadImg = await doc.embedJpg(jpg); } catch {} }
+    drawMapPage(newPage(), mapStops, { bold, font, green, orange, ink, mute, rgb, W, H, M, roadImg });
+  }
   // Footer on every page: export ID and page numbers.
   pages.forEach((p, i) => { p.drawText(`Wisconsin Outdoors · ${id} · Page ${i + 1} of ${pages.length}`, { x: M, y: 30, size: 8.5, font, color: mute }); });
   const bytes = await doc.save();
@@ -81,12 +86,21 @@ export async function makePdf({ title, subtitle = '', sections = [], color = tru
 }
 // One map page: numbered stops drawn to scale on a simple lat/long grid (route order), with a legend.
 function drawMapPage(p, stops, k) {
-  const { bold, font, green, orange, ink, mute, rgb, W, H, M } = k;
+  const { bold, font, green, orange, ink, mute, rgb, W, H, M, roadImg } = k;
   p.drawText('Trip map', { x: M, y: H - M - 18, size: 18, font: bold, color: green });
   const pts = stops.filter((s) => s.lat != null && s.lon != null);
   const box = { x: M, y: 250, w: W - 2 * M, h: H - M - 60 - 250 };
-  p.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: mute, borderWidth: 1 });
-  if (pts.length) {
+  if (roadImg) {
+    // Real road map (OpenStreetMap) with the numbered stops and route order drawn on it.
+    p.drawImage(roadImg, { x: box.x, y: box.y, width: box.w, height: box.h });
+    p.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: mute, borderWidth: 1 });
+    const nx = box.x + box.w - 30, ny = box.y + box.h - 44;
+    p.drawRectangle({ x: nx - 14, y: ny - 18, width: 28, height: 50, color: rgb(1, 1, 1), opacity: 0.85 });
+    p.drawLine({ start: { x: nx, y: ny }, end: { x: nx, y: ny + 26 }, thickness: 2, color: ink }); p.drawLine({ start: { x: nx - 6, y: ny + 18 }, end: { x: nx, y: ny + 26 }, thickness: 2, color: ink }); p.drawLine({ start: { x: nx + 6, y: ny + 18 }, end: { x: nx, y: ny + 26 }, thickness: 2, color: ink });
+    p.drawText('N', { x: nx - 4, y: ny - 12, size: 10, font: bold, color: ink });
+    p.drawText('Map data (c) OpenStreetMap contributors, openstreetmap.org/copyright', { x: box.x, y: box.y - 12, size: 8, font, color: mute });
+  } else p.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: mute, borderWidth: 1 });
+  if (pts.length && !roadImg) {
     let minLa = Math.min(...pts.map((s) => s.lat)), maxLa = Math.max(...pts.map((s) => s.lat)), minLo = Math.min(...pts.map((s) => s.lon)), maxLo = Math.max(...pts.map((s) => s.lon));
     const padLa = Math.max(0.05, (maxLa - minLa) * 0.15), padLo = Math.max(0.05, (maxLo - minLo) * 0.15); minLa -= padLa; maxLa += padLa; minLo -= padLo; maxLo += padLo;
     const sx = box.w / (maxLo - minLo), sy = box.h / (maxLa - minLa), s = Math.min(sx, sy * 1.35);
@@ -101,11 +115,36 @@ function drawMapPage(p, stops, k) {
     p.drawLine({ start: { x: box.x + 14, y: box.y + 14 }, end: { x: box.x + 14 + len, y: box.y + 14 }, thickness: 3, color: ink });
     p.drawText(`${nice} miles (approx.)`, { x: box.x + 14, y: box.y + 20, size: 8.5, font, color: ink });
   } else p.drawText('Add places with a map location to draw the route.', { x: box.x + 16, y: box.y + box.h / 2, size: 12, font, color: mute });
-  let y = 232;
-  p.drawText('Legend: numbered circles = your stops in order; dashed line = order of travel (not the road). Stops "added by you" have no map point.', { x: M, y, size: 8.5, font, color: mute }); y -= 16;
+  let y = 226;
+  p.drawText('Legend: numbered circles = your stops in order; dashed line = order of travel (follow the roads). Stops "added by you" have no map point.', { x: M, y, size: 8.5, font, color: mute }); y -= 16;
   stops.slice(0, 11).forEach((s2, i) => { p.drawText(`${i + 1}. ${safe(s2.name).slice(0, 70)}${s2.type === 'manual' ? ' (added by you)' : s2.sub ? ' - ' + safe(s2.sub).slice(0, 45) : ''}`, { x: M, y, size: 10, font, color: ink }); y -= 14; });
   p.drawText('Not for navigation. Positions are approximate. Place data: Wisconsin Outdoors and public sources (incl. Wisconsin DNR, OpenStreetMap contributors).', { x: M, y: 60, size: 8, font, color: mute });
   p.drawText('Map drawn ' + new Date().toLocaleDateString('en-US') + '. Check official sources and conditions before you go.', { x: M, y: 48, size: 8, font, color: mute });
+}
+// Stitch OpenStreetMap tiles into one road-map picture (light, one-off use with attribution, per the OSM tile policy).
+async function roadMap(pts, w, h) {
+  const lat2y = (la, z) => { const r = la * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 256 * 2 ** z; };
+  const lon2x = (lo, z) => (lo + 180) / 360 * 256 * 2 ** z;
+  let z = 14;
+  for (; z > 5; z--) { const xs = pts.map((p) => lon2x(p.lon, z)), ys = pts.map((p) => lat2y(p.lat, z)); if (Math.max(...xs) - Math.min(...xs) < w * 0.8 && Math.max(...ys) - Math.min(...ys) < h * 0.8) break; }
+  if (pts.length === 1) z = Math.min(z, 12);
+  const xs = pts.map((p) => lon2x(p.lon, z)), ys = pts.map((p) => lat2y(p.lat, z));
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2, left = cx - w / 2, top = cy - h / 2;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#eef0ea'; g.fillRect(0, 0, w, h);
+  const jobs = [], n = 2 ** z;
+  for (let tx = Math.floor(left / 256); tx <= Math.floor((left + w) / 256); tx++) for (let ty = Math.floor(top / 256); ty <= Math.floor((top + h) / 256); ty++) {
+    if (ty < 0 || ty >= n) continue;
+    jobs.push(new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { g.drawImage(im, tx * 256 - left, ty * 256 - top); res(true); }; im.onerror = () => res(false); im.src = `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`; }));
+  }
+  if (jobs.length > 40) return null;
+  const ok = (await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(() => r(null), 12000))])) || [];
+  if (!ok.filter(Boolean).length) return null;
+  const P = pts.map((p) => [lon2x(p.lon, z) - left, lat2y(p.lat, z) - top]);
+  g.lineWidth = 5; g.strokeStyle = '#e5631b'; g.setLineDash([14, 9]); g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]);
+  P.forEach(([x, y], i) => { g.beginPath(); g.arc(x, y, 17, 0, 7); g.fillStyle = '#1f4a35'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 18px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 1); });
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(w - 250, h - 24, 250, 24); g.fillStyle = '#333'; g.font = '14px Helvetica, Arial, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('© OpenStreetMap contributors', w - 8, h - 12);
+  let blob; try { blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)); } catch { return null; }
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }
 function wrap(text, font, size, width) {
   const out = []; for (const para of String(text).split(/\n/)) { let line = ''; for (const w of para.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (font.widthOfTextAtSize(t, size) > width && line) { out.push(line); line = w; } else line = t; } out.push(line); } return out;

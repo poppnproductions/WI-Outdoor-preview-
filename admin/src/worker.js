@@ -128,7 +128,7 @@ const body = async (req) => { try { return await req.json(); } catch { return {}
 const PRIVATE_EDITABLE_LISTING = ['name', 'category', 'town', 'county', 'address', 'lat', 'lon', 'website', 'phone', 'facebook', 'description',
   'status', 'claimed', 'plan', 'out_of_state', 'veteran', 'usa_made', 'image_media_id', 'owner_locked', 'owner_email', 'private_notes', 'founding_rate',
   'gallery', 'logo_media_id', 'hours', 'videos', 'products', 'reviews_url', 'template', 'theme', 'tagline', 'map_pin', 'style',
-  'links', 'services', 'faq', 'section_order', 'seo_title', 'seo_desc', 'slug', 'origin', 'comp'];
+  'links', 'services', 'faq', 'section_order', 'seo_title', 'seo_desc', 'slug', 'origin', 'comp', 'audience'];
 // Fields a public preview may show (never private notes, owner email or the complimentary record).
 const PREVIEW_FIELDS = PRIVATE_EDITABLE_LISTING.filter((k) => !['owner_email', 'private_notes', 'comp', 'owner_locked', 'founding_rate', 'origin'].includes(k));
 const SECTIONS = ['about', 'photos', 'services', 'video', 'products', 'reviews', 'faq', 'visit'];
@@ -142,6 +142,7 @@ function listingValue(k, v) {
   if (k === 'theme') return THEMES[v] ? v : null;
   if (k === 'style') { let o = v; if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = {}; } } return cleanStyle(o, o && MID.test(o.bgPhoto || '') ? [o.bgPhoto] : []); }
   if (k === 'map_pin') return ['exact', 'area', 'none'].includes(v) ? v : 'exact';
+  if (k === 'audience') { let a = v; if (typeof a === 'string') { try { a = JSON.parse(a); } catch { a = []; } } return JSON.stringify((Array.isArray(a) ? a : []).filter((x) => ['family', 'accessible'].includes(x))); }
   if (k === 'website' || k === 'facebook' || k === 'reviews_url') return cleanUrl(v) || null;
   if (k === 'gallery') return JSON.stringify((Array.isArray(v) ? v : String(v || '').split(/[\s,]+/)).filter((x) => MID.test(x)).slice(0, 40));
   if (k === 'logo_media_id' || k === 'image_media_id') return MID.test(v || '') ? v : null;

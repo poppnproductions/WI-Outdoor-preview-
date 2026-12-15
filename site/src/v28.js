@@ -43,6 +43,8 @@ export const V28_MIGRATIONS = [
   `ALTER TABLE media ADD COLUMN sha256 TEXT`,
   `ALTER TABLE badges ADD COLUMN issuer TEXT`, `ALTER TABLE badges ADD COLUMN level TEXT`, `ALTER TABLE badges ADD COLUMN evidence TEXT`,
   `ALTER TABLE badges ADD COLUMN revoked_at TEXT`, `ALTER TABLE badges ADD COLUMN revoke_reason TEXT`, `ALTER TABLE badges ADD COLUMN listing_id TEXT`,
+  // Curated audience tags set by admin (JSON list: "family", "accessible"). Kids & Families and Accessible pages show only tagged items.
+  `ALTER TABLE listings ADD COLUMN audience TEXT`, `ALTER TABLE places ADD COLUMN audience TEXT`,
 ];
 export const CONSENT_VERSION = 'kids-2026-12-14';
 // What a parent can allow. Everything starts OFF. Messages and public profiles for children do not exist at all.
