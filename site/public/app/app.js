@@ -16,7 +16,7 @@ export const store = {
   get(k, d) { try { const v = localStorage.getItem('wo28_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('wo28_' + k, JSON.stringify(v)); } catch {} },
 };
-export const media = (id, w) => (id ? '/media/' + encodeURIComponent(id) + (w ? '?w=' + w : '') : '');
+export const media = (id, w) => (!id ? '' : String(id).startsWith('/img/') ? id : '/media/' + encodeURIComponent(id) + (w ? '?w=' + w : ''));
 export const COUNTIES = ['Adams', 'Ashland', 'Barron', 'Bayfield', 'Brown', 'Buffalo', 'Burnett', 'Calumet', 'Chippewa', 'Clark', 'Columbia', 'Crawford', 'Dane', 'Dodge', 'Door', 'Douglas', 'Dunn', 'Eau Claire', 'Florence', 'Fond du Lac', 'Forest', 'Grant', 'Green', 'Green Lake', 'Iowa', 'Iron', 'Jackson', 'Jefferson', 'Juneau', 'Kenosha', 'Kewaunee', 'La Crosse', 'Lafayette', 'Langlade', 'Lincoln', 'Manitowoc', 'Marathon', 'Marinette', 'Marquette', 'Menominee', 'Milwaukee', 'Monroe', 'Oconto', 'Oneida', 'Outagamie', 'Ozaukee', 'Pepin', 'Pierce', 'Polk', 'Portage', 'Price', 'Racine', 'Richland', 'Rock', 'Rusk', 'St. Croix', 'Sauk', 'Sawyer', 'Shawano', 'Sheboygan', 'Taylor', 'Trempealeau', 'Vernon', 'Vilas', 'Walworth', 'Washburn', 'Washington', 'Waukesha', 'Waupaca', 'Waushara', 'Winnebago', 'Wood'];
 export const countyOptions = (sel = '', blank = 'Any county') => `<option value="">${esc(blank)}</option>` + COUNTIES.map((c) => `<option ${c === sel ? 'selected' : ''}>${c}</option>`).join('');
 

@@ -15,7 +15,7 @@ export function head(title, sub = '', more = '') {
 export function crumbs(items) {
   return `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${items.map(([t, h]) => ` › ${h ? `<a href="${attr(h)}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}`).join('')}</nav>`;
 }
-export function where(l) { return [l.town, l.county && !/out of state/i.test(l.county) ? l.county + ' County' : l.county].filter(Boolean).join(', '); }
+export function where(l) { const oos = /out[ -]of[ -]state/i.test(l.county || '') || l.out_of_state; return [l.town, oos ? (/out[ -]of[ -]state/i.test(l.category || '') ? '' : 'Ships to Wisconsin') : l.county ? l.county + ' County' : ''].filter(Boolean).join(', '); }
 
 // Free listing: category icon only, name, city, county, Directions, Claim. Starter/Growth: logo or photo, details page.
 export function bizCard(l, { compact = false } = {}) {

@@ -48,7 +48,7 @@ function styleOf(l) {
   return { st, accent, hf, bf, rad, bg, dark };
 }
 export async function listing(main, slug) {
-  const l = bySlug(slug);
+  const l = bySlug(slug) || Object.values(SAMPLES).find((x) => x.slug === slug);
   if (!l) {
     // Maybe an old address: ask the server for the new one.
     const a = await api('/api/alias/' + encodeURIComponent(slug));
@@ -64,8 +64,8 @@ export async function listing(main, slug) {
   let hours = null; try { hours = typeof l.hours === 'string' && l.hours.trim().startsWith('{') ? JSON.parse(l.hours) : l.hours; } catch { hours = l.hours; }
   const owned = S.me && S.me.listing_id === l.id;
   const heroImg = l.image_media_id || gal[0];
-  const prodP = isSite ? api('/api/business/' + encodeURIComponent(l.slug || l.id) + '/products') : Promise.resolve({ ok: false });
-  const msgP = api('/api/business/' + encodeURIComponent(l.id) + '/messaging');
+  const prodP = l._products ? Promise.resolve({ ok: true, products: l._products.map(([name, price_text], i) => ({ id: 'sp' + i, name: name + ' (sample)', price_text, image_media_id: l.gallery[i % l.gallery.length] })) }) : isSite ? api('/api/business/' + encodeURIComponent(l.slug || l.id) + '/products') : Promise.resolve({ ok: false });
+  const msgP = isSample(l) ? Promise.resolve({ ok: false }) : api('/api/business/' + encodeURIComponent(l.id) + '/messaging');
   const btn = `border-radius:${s.rad};`;
   main.innerHTML = `<div class="ms" style="--acc:${s.accent};font-family:${s.bf},Inter,system-ui,sans-serif;${s.bg ? `background:${s.bg} center/cover fixed;` : ''}">
    <section class="ms-hero" style="${heroImg ? `background-image:url('${media(heroImg)}')` : `background:linear-gradient(135deg,${s.accent},#14261c)`}"><div class="wrap">
@@ -76,7 +76,7 @@ export async function listing(main, slug) {
      <div class="row" style="margin-top:14px">${l.lat != null || l.address ? `<a class="btn pri" style="${btn}background:var(--acc);border-color:var(--acc)" href="${attr(directions(l.lat, l.lon, l.address))}" target="_blank" rel="noopener">${ICON.pin} Directions</a>` : ''}
       ${l.phone ? `<a class="btn" style="${btn}" href="tel:${attr(l.phone.replace(/[^0-9+]/g, ''))}">Call ${esc(l.phone)}</a>` : ''}${l.website ? `<a class="btn" style="${btn}" href="${attr(l.website)}" target="_blank" rel="noopener">Website</a>` : ''}
       <span id="msgbtn"></span><button class="btn ghost" style="${btn};color:#fff" data-share="${attr(bizHref(l))}" data-title="${attr(l.name)}">${ICON.share} Share</button><button class="btn ghost" style="${btn};color:#fff" data-save="listing:${attr(l.id)}" data-label="${attr(l.name)}">${ICON.save} Save</button>
-      ${owned ? `<a class="btn" style="${btn}" href="/account/listing">Edit my page</a>` : ''}</div></div>${heroImg ? '<span class="cap">Photo: ' + esc(l.name) + '</span>' : ''}</section>
+      ${owned ? `<a class="btn" style="${btn}" href="/account/listing">Edit my page</a>` : ''}</div></div>${heroImg ? '<span class="cap">' + (isSample(l) ? 'Sample photo: Wisconsin Outdoors' : 'Photo: ' + esc(l.name)) + '</span>' : ''}</section>
    <div class="wrap sec" style="${s.dark && s.bg ? '' : ''}"><div class="${isSite ? 'two' : ''}" style="gap:18px;align-items:start">
     <div class="stack">${l.description ? `<div class="card pad" style="border-radius:${s.rad}"><h2 style="font-family:${s.hf},Inter,sans-serif">About</h2><p style="white-space:pre-line">${esc(l.description)}</p></div>` : ''}
      ${services.length ? `<div class="card pad" style="border-radius:${s.rad}"><h2 style="font-family:${s.hf},Inter,sans-serif">Services</h2>${services.map((x) => `<h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>`).join('')}</div>` : ''}
@@ -201,7 +201,8 @@ export async function botm(main) {
   const L = listings(), cur = L.find((l) => l.botm);
   main.innerHTML = `<div class="wrap sec">${crumbs([['Business of the Month']])}<h1>Business of the Month</h1><p class="mute">Chosen for helping the community. A paid month is labeled "Sponsored Business Spotlight"; Business of the Month itself is never sold as an award.</p>
    ${cur ? `<div class="card pad" style="border-color:var(--blaze)"><div class="kicker">${esc(fmtDate(new Date(), { month: 'long', year: 'numeric' }))}</div>${bizCard(cur, { compact: false })}</div>` : '<p class="mute">This month\'s pick is coming soon.</p>'}
-   ${items.length ? `<h2 class="sec" style="padding-bottom:0">Past months</h2><div class="dir">${items.map((b) => `<div class="card pad">${b.image_media_id ? `<img src="${media(b.image_media_id)}" alt="" style="width:100%;height:140px;object-fit:cover;border-radius:10px">` : ''}<div class="kicker">${esc(fmtDate(b.slot_start, { month: 'long', year: 'numeric' }))}</div><b>${esc(b.business)}</b><p class="small">${esc(b.blurb || '')}</p>${b.listing_id ? `<a class="small" href="/business/${attr((L.find((l) => l.id === b.listing_id) || {}).slug || b.listing_id)}">See their page</a>` : ''}</div>`).join('')}</div>` : ''}
+   <div class="card pad" style="margin-top:14px"><h2 style="font-size:20px;margin:0 0 6px">What Business of the Month gets</h2><ul style="margin:0;padding-left:18px"><li>Its own page for the month, with up to 10 products</li><li>A big photo on the homepage</li><li>The top spot in the directory and a gold pin on the map</li><li>A place in the year's <b>Class of Businesses of the Month</b></li></ul><p class="small" style="margin:8px 0 0"><a href="/samples/botm">See a Business of the Month sample page</a></p></div>
+   ${items.length ? `<h2 class="sec" style="padding-bottom:0">Class of ${esc(String(new Date().getFullYear()))}</h2><div class="dir">${items.map((b) => `<div class="card pad">${b.image_media_id ? `<img src="${media(b.image_media_id)}" alt="" style="width:100%;height:140px;object-fit:cover;border-radius:10px">` : ''}<div class="kicker">${esc(fmtDate(b.slot_start, { month: 'long', year: 'numeric' }))}</div><b>${esc(b.business)}</b><p class="small">${esc(b.blurb || '')}</p>${b.listing_id ? `<a class="small" href="/business/${attr((L.find((l) => l.id === b.listing_id) || {}).slug || b.listing_id)}">See their page</a>` : ''}</div>`).join('')}</div>` : ''}
    <p style="margin-top:16px"><a class="btn" href="/feedback?kind=botm">Nominate a business</a></p></div>`;
   markSaved(main);
 }
@@ -229,7 +230,7 @@ export async function sponsors(main) {
   const lv = ((S.boot && S.boot.catalog) || {}).sponsor_levels || [];
   const venmo = (S.cms && S.cms.notice && S.cms.notice.venmo) || '';
   main.innerHTML = `<div class="wrap sec">${crumbs([['Sponsors']])}<h1>Sponsors</h1><p>Sponsorships help pay for kids' gear, veteran outings, community events and BuckFever. Wisconsin Outdoors is not a nonprofit, so sponsorships are not tax-deductible donations.</p>
-   ${((S.boot && S.boot.sponsors) || []).length ? `<h2 style="font-size:20px">Thank you to our sponsors</h2><div class="dir" style="margin-bottom:14px">${S.boot.sponsors.map((x) => { const l = listings().find((y) => y.id === x.listing_id || y.name === x.name); return `<a class="card pad" style="display:block;text-decoration:none;color:inherit;border-color:var(--blaze)" href="${l && l.page && l.page !== 'none' ? attr(bizHref(l)) : attr(x.website || '/supporters')}">${x.logo_media_id ? `<img src="${media(x.logo_media_id)}" alt="" style="max-height:60px">` : l && l.logo_media_id ? `<img src="${media(l.logo_media_id)}" alt="" style="max-height:60px;border-radius:8px">` : ''}<b style="display:block">${esc(x.name)}</b><span class="small">${esc(x.tier || 'Sponsor')}</span>${x.role_text ? `<p class="small" style="margin:4px 0 0">${esc(x.role_text)}</p>` : ''}</a>`; }).join('')}</div>` : ''}
+   ${((S.boot && S.boot.sponsors) || []).length ? `<h2 style="font-size:20px">Thank you to our sponsors</h2><div class="dir" style="margin-bottom:14px">${S.boot.sponsors.map((x) => { const l = listings().find((y) => y.id === x.listing_id || y.name === x.name); return `<a class="card pad" style="display:block;text-decoration:none;color:inherit;border-color:var(--blaze)" href="${l && l.page && l.page !== 'none' ? attr(bizHref(l)) : attr(x.website || '/supporters')}">${x.logo_media_id ? `<img src="${media(x.logo_media_id)}" alt="" style="max-height:60px">` : l && l.logo_media_id ? `<img src="${media(l.logo_media_id)}" alt="" style="max-height:60px;border-radius:8px">` : ''}<b style="display:block">${esc(x.name)}</b><span class="small">${esc(x.tier || 'Sponsor')}</span>${x.role_text && x.role_text !== x.tier ? `<p class="small" style="margin:4px 0 0">${esc(x.role_text)}</p>` : ''}</a>`; }).join('')}</div>` : ''}
    ${fundCard()}
    <div class="prices">${lv.map((l) => `<article class="card price"><h3>${esc(l.name)}</h3><div class="amt">${esc(l.price)}</div><ul>${l.gets.map((g) => `<li>${esc(g)}</li>`).join('')}</ul><button class="btn" data-sp="${attr(l.key)}">Become a ${esc(l.name)} sponsor</button></article>`).join('')}</div>
    ${venmo ? `<p class="small mute" style="margin-top:14px">Prefer to chip in a little? Venmo ${esc(venmo)}. Totally optional.</p>` : ''}<p><a href="/supporters">See our supporters</a></p></div>`;
@@ -269,13 +270,41 @@ export async function creators(main) {
   const L = listings().filter((l) => /creator|podcast/i.test(l.category || '') || /creator|podcast/.test(l.plan || ''));
   main.innerHTML = `<div class="wrap sec">${crumbs([['Creators & podcasts']])}<div class="row" style="justify-content:space-between"><div><span class="kicker">Creators &amp; podcasts</span><h1 style="margin:0">Wisconsin outdoor voices</h1></div><a class="btn pri" href="/join?type=creator">Join as a creator</a></div><p class="mute" style="max-width:62ch">No competitors here. Every Wisconsin outdoor creator, podcast and page is welcome. Everyone grows together.</p><div class="row" style="margin-bottom:12px"><a class="btn sm" href="/samples/creator">See a creator sample</a><a class="btn sm" href="/samples/podcast">See a podcast sample</a><a class="btn sm" href="/join?type=podcast">Add your podcast</a></div>${L.length ? `<div class="dir">${L.map((l) => bizCard(l)).join('')}</div>` : empty('Wisconsin outdoor creators and podcasts will be listed here.', '<a class="btn" href="/pricing">Creator plans</a>')}</div>`;
 }
+// Full sample pages for every listing type (every one labeled Sample; not real businesses). Photos: Wisconsin Outdoors sample photos.
+const PH = (n) => '/img/owner/owner-' + n + '.jpg';
+const SBASE = { lat: 44.02, lon: -88.54, claimed: 1, source: 'sample', town: 'Oshkosh', county: 'Winnebago' };
+export const SAMPLES = {
+  free: { ...SBASE, id: 'sample-free', slug: 'sample-free', name: 'Pine Lake Bait (sample)', category: 'Bait & tackle', town: 'Fremont', county: 'Waupaca', page: 'none', tier: 'free', claimed: 0 },
+  starter: { ...SBASE, id: 'sample-starter', slug: 'sample-starter', name: 'Muskie Point Cabins (sample)', category: 'Cabins & lodging', town: 'Hayward', county: 'Sawyer', lat: 46.01, lon: -91.48, page: 'panel', tier: 'starter', theme: 'forest',
+    tagline: 'Lakefront cabins on the Chippewa Flowage', description: 'A made-up cabin rental that shows a Starter listing: a logo, up to 5 photos, up to 3 outside links, hours and a details page. Starter includes no Shop products; one or two can be added for $4/month or $40/year each.',
+    logo_media_id: '/img/logo.png', image_media_id: PH(2), gallery: [PH(1), PH(3), PH(6), PH(9), PH(12)], hours: 'Check-in 3 p.m. · Check-out 11 a.m. · Open all year', phone: '(715) 555-0100', website: 'https://example.com', links: ['https://example.com/rates'] },
+  growth: { ...SBASE, id: 'sample-growth', slug: 'sample-growth', name: 'Wolf River Guide Co. (sample)', category: 'Guides & outfitters', town: 'Fremont', county: 'Waupaca', page: 'site', tier: 'growth', template: 'lodge', theme: 'blaze',
+    tagline: 'Walleye and white bass trips on the Wolf River', description: 'A made-up guide service that shows a Growth micro-site: its own customizable page with a look and color, a logo plus up to 10 photos, up to 5 links, one video, services, questions and 5 Shop products included.',
+    logo_media_id: '/img/logo.png', image_media_id: PH(3), gallery: [PH(1), PH(2), PH(4), PH(5), PH(6), PH(9), PH(11), PH(12), PH(13), PH(10)], videos: ['https://www.youtube.com/'], website: 'https://example.com', facebook: 'https://www.facebook.com/',
+    services: [{ title: 'Half-day walleye trip', text: 'Four hours on the river with all tackle and bait included.' }, { title: 'White bass run', text: 'Spring trips timed to the run, for 1–3 people.' }],
+    faq: [{ q: 'Do I need a fishing license?', a: 'Yes, anyone 16 or older needs a Wisconsin fishing license. Buy one on Go Wild.' }, { q: 'What should I bring?', a: 'Layers, rain gear, snacks and water. We bring the rest.' }],
+    _products: [['Half-day trip gift card', '$250'], ['Hand-tied jig 6-pack', '$18'], ['Guide-service hat', '$25'], ['Wolf River map print', '$30'], ['Walleye rig kit', '$12']] },
+  botm: { ...SBASE, id: 'sample-botm', slug: 'sample-botm', name: 'Northwoods Tackle Co. (sample)', category: 'Bait & tackle', town: 'Eagle River', county: 'Vilas', lat: 45.92, lon: -89.24, page: 'site', tier: 'growth', template: 'blaze', theme: 'blaze', botm: true,
+    tagline: 'Hand-poured jigs and lures for Wisconsin water', description: 'A made-up tackle shop that shows a Business of the Month page. For one month this business gets its own page like this one with up to 10 products, a big photo on the homepage, the top spot in the directory and a place in the year\'s Class of Businesses of the Month.',
+    logo_media_id: '/img/logo.png', image_media_id: PH(12), gallery: [PH(1), PH(3), PH(9), PH(11)], hours: 'Every day 5 a.m. – 8 p.m.',
+    _products: [['Firetiger crankbait', '$9'], ['Walleye jig, 1/4 oz', '$4'], ['Blue shad swimbait', '$7'], ['Gold flutter spoon', '$6'], ['Slip bobber 3-pack', '$5'], ['Glow ice jig', '$4'], ['Perch pattern minnow', '$8'], ['Silver casting spoon', '$6'], ['Purple musky tube', '$12'], ['Shop hat', '$22']] },
+  creator: { ...SBASE, id: 'sample-creator', slug: 'sample-creator', name: 'Up North Trails (sample creator)', category: 'Creator', town: 'Minocqua', county: 'Oneida', page: 'panel', tier: 'starter', theme: 'forest',
+    tagline: 'Wisconsin trail and fishing videos', description: 'A made-up outdoor creator that shows a Creator profile: logo, photos, links to their channels and a profile page. Creator Growth adds a micro-site, a featured video and merch links.',
+    logo_media_id: '/img/logo.png', image_media_id: PH(11), gallery: [PH(3), PH(10), PH(6)], website: 'https://www.youtube.com/', links: ['https://www.facebook.com/', 'https://www.instagram.com/'] },
+  podcast: { ...SBASE, id: 'sample-podcast', slug: 'sample-podcast', name: 'Hooked on Wisconsin (sample podcast)', category: 'Podcast', page: 'panel', tier: 'starter', theme: 'lake',
+    tagline: 'Weekly stories from Wisconsin water', description: 'A made-up podcast that shows a Podcast profile. Recent episodes: Walleye run on the Wolf · Sturgeon spearing 101 · Gun deer opener stories.',
+    logo_media_id: '/img/logo.png', image_media_id: PH(9), gallery: [PH(2)], website: 'https://example.com' },
+  nonprofit: { ...SBASE, id: 'sample-nonprofit', slug: 'sample-nonprofit', name: 'Wolf River Rod & Gun Club (sample)', category: 'Nonprofit / club', town: 'New London', county: 'Waupaca', page: 'panel', tier: 'nonprofit', theme: 'forest',
+    tagline: 'Youth fishing days and hunter safety classes', description: 'A made-up club that shows a free Nonprofit / Club listing: a logo, up to 3 photos, up to 3 links and one video link.',
+    logo_media_id: '/img/logo.png', image_media_id: PH(9), gallery: [PH(1), PH(4)], hours: 'Meetings: 2nd Tuesday, 7 p.m.', website: 'https://example.com' },
+};
+const SAMPLE_LABEL = { free: 'Free listing', starter: 'Wisconsin Starter', growth: 'Wisconsin Growth (micro-site)', botm: 'Business of the Month', creator: 'Creator', podcast: 'Podcast', nonprofit: 'Nonprofit / Club' };
 export async function samples(main, which) {
-  setMeta('Sample listings', 'See what each listing type looks like.');
-  const base = { id: 'sample-x', slug: 'sample', name: 'Sample Bait & Tackle', category: 'Bait & tackle', town: 'Oshkosh', county: 'Winnebago', lat: 44.02, lon: -88.54, claimed: 1, source: 'sample' };
-  const S2 = { free: { ...base, page: 'none', tier: 'free' }, starter: { ...base, name: 'Sample Starter Lodge', page: 'panel', tier: 'starter', tagline: 'Starter: logo, photos, 3 links, hours' }, growth: { ...base, name: 'Sample Growth Outfitters', page: 'site', tier: 'growth', tagline: 'Growth: full micro-site, video, products' } };
-  main.innerHTML = `<div class="wrap sec">${crumbs([['Sample listings']])}<h1>Sample listings</h1><p class="mute">Every sample is labeled Sample. These are not real businesses.</p>
-   <div class="dir">${Object.entries(S2).map(([k, l]) => `<div><div class="kicker">${esc(plans()[k] ? plans()[k].name : k)}</div>${bizCard(l)}</div>`).join('')}</div><p><a class="btn" href="/designer">Try the micro-site looks</a> <a class="btn pri" href="/pricing">Plans</a></p></div>`;
-  $$('a[href^="/business/sample"]', main).forEach((a) => a.setAttribute('href', '/designer'));
+  if (which && SAMPLES[which]) { history.replaceState({}, '', '/business/' + SAMPLES[which].slug); return listing(main, SAMPLES[which].slug); }
+  setMeta('Sample listings', 'See exactly what each listing type looks like.');
+  main.innerHTML = `<div class="wrap sec">${crumbs([['Sample listings']])}<h1>Sample listings</h1><p class="mute">Tap any sample to open its full page. Every sample is labeled Sample. These are not real businesses.</p>
+   <div class="dir">${Object.entries(SAMPLES).map(([k, l]) => `<div><div class="kicker">${esc(SAMPLE_LABEL[k])}</div>${bizCard(l)}${l.page === 'none' ? '<p class="small mute">Free listings have no page of their own: a card with an icon, name, town, Directions and Claim.</p>' : ''}</div>`).join('')}</div>
+   <p style="margin-top:14px"><a class="btn" href="/designer">Try the micro-site looks</a> <a class="btn pri" href="/pricing">Plans</a></p></div>`;
 }
 export async function designer(main) {
   setMeta('Micro-site designer', 'Try the Growth micro-site looks.');
