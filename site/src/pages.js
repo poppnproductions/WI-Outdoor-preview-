@@ -58,7 +58,7 @@ const NOINDEX = /^\/(account|messages|notifications|login|join|forgot|reset|veri
 function shell({ path, title, desc, h1, intro, body = '', ld = null, og = OG, noindex = false, staging }) {
   const canonical = SITE + (path === '/' ? '/' : path);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(canonical)}">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${noindex ? '' : `<link rel="canonical" href="${esc(canonical)}">`}
 ${noindex || staging ? '<meta name="robots" content="noindex,nofollow">' : ''}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Wisconsin Outdoors"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(og.startsWith('http') ? og : SITE + og)}"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1f4a35"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/img/icon-192.png"><link rel="apple-touch-icon" href="/img/icon-192.png">
@@ -97,12 +97,13 @@ export async function renderPage(req, env, url) {
     if (l.slug && m[1] !== l.slug) return Response.redirect(url.origin + '/business/' + l.slug, 301);
     const plan = planOf(l, await ownerPlans(env.DB));
     const paid = (PLANS[plan] || {}).page && PLANS[plan].page !== 'none';
-    const where = [l.town, l.county ? l.county + ' County' : ''].filter(Boolean).join(', ');
-    const desc = paid && l.description ? cut(l.description, 155) : `${l.name}${l.category ? ', ' + l.category : ''}${where ? ', ' + where : ''}, Wisconsin. Directions and details on Wisconsin Outdoors.`;
+    const oos = !!l.out_of_state || /out[ -]of[ -]state/i.test(l.county || '');
+    const where = [l.town, oos ? 'ships to Wisconsin' : l.county ? l.county + ' County' : ''].filter(Boolean).join(', ');
+    const desc = paid && l.description ? cut(l.description, 155) : `${l.name}${l.category ? ', ' + l.category : ''}${where ? ', ' + where : ''}${oos ? '' : ', Wisconsin'}. Directions and details on Wisconsin Outdoors.`;
     const ld = paid ? { '@context': 'https://schema.org', '@type': 'LocalBusiness', name: l.name, description: l.description || undefined, url: SITE + '/business/' + l.slug,
-      address: { '@type': 'PostalAddress', streetAddress: l.address || undefined, addressLocality: l.town || undefined, addressRegion: 'WI', addressCountry: 'US' },
+      address: { '@type': 'PostalAddress', streetAddress: l.address || undefined, addressLocality: l.town || undefined, addressRegion: oos ? undefined : 'WI', addressCountry: 'US' }, image: l.image_media_id || l.logo_media_id ? SITE + '/media/' + (l.image_media_id || l.logo_media_id) : undefined,
       geo: l.lat != null ? { '@type': 'GeoCoordinates', latitude: l.lat, longitude: l.lon } : undefined, telephone: l.phone || undefined } : breadcrumbs([['Directory', '/directory'], [l.name, path]]);
-    return html({ title: `${l.name}${where ? ' – ' + where : ''} | Wisconsin Outdoors`, desc, h1: l.name, intro: [l.category, where].filter(Boolean).join(' · '), body: paid && l.description ? `<p>${esc(cut(l.description, 400))}</p>` : '', ld, noindex: !paid });
+    return html({ title: `${l.name}${where ? ' – ' + where : ''} | Wisconsin Outdoors`, desc, h1: l.name, intro: [l.category, where].filter(Boolean).join(' · '), body: paid && l.description ? `<p>${esc(cut(l.description, 400))}</p>` : '', ld, noindex: !paid, ...(paid && (l.image_media_id || l.logo_media_id) ? { og: '/media/' + (l.image_media_id || l.logo_media_id) } : {}) });
   }
   if ((m = path.match(/^\/events\/([^/]+)$/))) {
     const e = await env.DB.prepare(`SELECT * FROM events WHERE id=? AND status='published'`).bind(m[1]).first().catch(() => null);

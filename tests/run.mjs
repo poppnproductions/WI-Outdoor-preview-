@@ -623,6 +623,11 @@ const regApproved = async (send, body) => { const r = await send('/api/register'
     const li = await rq('/api/login', { email: acct.email, password: 'BrandNewPass9' });
     ok(r1.ok && /Log in/.test(r1.message) && !r2b.ok && /already used/.test(r2b.error) && li.ok, 'Reset link works once (reuse refused), then the new password logs in');
     await rq('/api/password/forgot', { email: acct.email });
+    const m1b = sent.filter((m) => m.to[0] === acct.email).pop(); const tok1b = /\/reset\?t=([a-z0-9]{40})/.exec(m1b.text)[1];
+    const r3 = await rq('/api/password/reset', { token: tok1b, password: 'SecondPass99', confirm: 'SecondPass99' });
+    const oldLi = await rq('/api/login', { email: acct.email, password: 'BrandNewPass9' }), newLi = await rq('/api/login', { email: acct.email, password: 'SecondPass99' });
+    ok(r3.ok && !oldLi.ok && newLi.ok, 'V28: after a reset the OLD password is refused and the NEW one works');
+    await rq('/api/password/forgot', { email: acct.email });
     const m2 = sent.filter((m) => m.to[0] === acct.email).pop(); const tok2 = /\/reset\?t=([a-z0-9]{40})/.exec(m2.text)[1];
     await DB.prepare(`UPDATE reset_tokens SET expires=? WHERE used=0`).bind(new Date(Date.now() - 1000).toISOString()).run();
     const ex = await rq('/api/password/reset', { token: tok2, password: 'Expired999', confirm: 'Expired999' });
