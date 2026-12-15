@@ -19,7 +19,7 @@
     { "binding": "DB", "database_name": "wo-v27-preview-db", "database_id": "815d660a-8bd2-4883-a657-3d34eaf982cf" }
   ],
   "vars": {
-    "STAGING": "1",
+    "STAGING": "1", "PREVIEW_PUBLIC": "1",
     "ADMIN_EMAILS": "wisconsinoutdoors88@gmail.com", "ADMIN_URL": "https://wi-outdoor-preview.poppnproductions.workers.dev/admin/"
   },
   // Access codes for the preview are stored only as hashes in the staging database (table staging_config), never here.

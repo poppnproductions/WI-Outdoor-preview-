@@ -35,8 +35,11 @@ const gatePage = (msg = '') => new Response(`<!doctype html><html lang="en"><met
 // Returns a Response when the visitor must see the gate; null when they may continue.
 export async function previewGate(req, env) {
   if (!isStaging(env)) return null;
-  const gateHash = await stagingSecret(env, 'preview_gate_hash');
   const url = new URL(req.url);
+  // Owner choice (Dec 15): the test site is public to look at. It still tells search engines not to list it,
+  // and the admin still needs its own code.
+  if (env.PREVIEW_PUBLIC === '1') return url.pathname === '/robots.txt' ? new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } }) : null;
+  const gateHash = await stagingSecret(env, 'preview_gate_hash');
   if (!/^[a-f0-9]{64}$/.test(gateHash)) return url.pathname.startsWith('/api/') ? new Response('{"ok":false,"error":"Preview locked."}', { status: 401, headers: { 'content-type': 'application/json' } }) : gatePage('The preview is locked right now.');
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
   const want = await sha256hex('wo-cookie:' + gateHash);

@@ -96,7 +96,13 @@ async function handle(req, env, ctx) {
     // V28: every page address (no file extension) gets a real server-rendered page; files come from ASSETS.
     if (req.method === 'GET' && !/\.[a-z0-9]{2,5}$/i.test(url.pathname) && !url.pathname.startsWith('/api/') && env.DB) {
       if (/^\/(portal)(\/|$)/i.test(url.pathname)) return Response.redirect(url.origin + '/', 302);
-      try { await ensureSchema(env.DB); await carryOverLiveContent(env); return await renderPage(req, env, url); } catch (e) { console.error('page', e); }
+      try { await ensureSchema(env.DB); } catch (e) { console.error('schema', e); }
+      try { ctx.waitUntil(carryOverLiveContent(env)); } catch {}
+      try { return await renderPage(req, env, url); } catch (e) {
+        console.error('page', e);
+        // Never a blank screen: show a simple page that reloads itself.
+        return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wisconsin Outdoors</title><body style="font:18px system-ui;padding:40px 16px;text-align:center"><h1>Wisconsin Outdoors</h1><p>The page is loading. One moment…</p><p><a href="${url.pathname}">Tap here if it doesn't open</a></p><script>setTimeout(()=>location.reload(),2500)</script>`, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '3' } });
+      }
     }
     return env.ASSETS.fetch(req);
   }
