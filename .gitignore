@@ -3,3 +3,4 @@ tests/.mig/
 tests/.srv/
 tests/.tmp/
 .wrangler/
+docs/*PLAN*

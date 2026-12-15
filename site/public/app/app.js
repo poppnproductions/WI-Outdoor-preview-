@@ -147,7 +147,7 @@ function paintFooter() {
   const f = $('#shell-foot'); if (!f) return;
   f.innerHTML = `<footer class="site"><div class="wrap cols">
    <div><img src="/img/logo-white.png" alt="Wisconsin Outdoors" width="95" height="60"><p class="small">Fish. Hunt. Play. A Wisconsin outdoor community since 2017. Everyone's invited.</p>
-     <p class="small"><a href="https://www.facebook.com/" rel="noopener" target="_blank">Wisconsin Outdoors on Facebook</a></p></div>
+     <p class="small"><a href="https://www.facebook.com/share/1GqgDcwiEM/" rel="noopener" target="_blank">Wisconsin Outdoors on Facebook</a> · <a href="https://www.facebook.com/share/g/1CFf2qywBZ/" rel="noopener" target="_blank">Facebook group</a></p></div>
    <div><h4>Explore</h4><ul><li><a href="/maps">Maps</a></li><li><a href="/events">Events</a></li><li><a href="/directory">Directory</a></li><li><a href="/tools">Free tools</a></li><li><a href="/dnr-licensing">DNR &amp; licensing</a></li><li><a href="/games">Fish. Hunt. Play.</a></li></ul></div>
    <div><h4>Community</h4><ul><li><a href="/community">Community</a></li><li><a href="/forums">Forums</a></li><li><a href="/kids">Kids &amp; Families</a></li><li><a href="/veterans">Veterans</a></li><li><a href="/buckfever">BuckFever</a></li><li><a href="/volunteer">Volunteer</a></li><li><a href="/live">Live Hub</a></li></ul></div>
    <div><h4>Businesses</h4><ul><li><a href="/pricing">Plans &amp; pricing</a></li><li><a href="/add-business">Add a business</a></li><li><a href="/claim">Claim a listing</a></li><li><a href="/advertise">Advertise</a></li><li><a href="/sponsors">Sponsors</a></li><li><a href="/shop">Shop</a></li><li><a href="/poppn-productions">Need a website?</a></li></ul></div>
