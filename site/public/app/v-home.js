@@ -10,8 +10,13 @@ export const EXPLORE_TILES = [
   ['kids', 'Kids & families', 'kids', ''], ['accessible', 'Accessible outdoors', 'access', ''],
 ];
 const TILE_BG = ['#1f4a35', '#2d5f45', '#3c4f2f', '#24475a', '#4b3a26', '#2f3f52'];
+// Every tile has a photo. Melissa can replace any tile's photo, title, crop focus and alt text in Admin > Site editor > Explore tiles.
 export function tile([id, t, ic, img], i) {
-  return `<a class="tile" href="/explore/${id}" style="${img ? `background-image:url('${img}')` : `background:linear-gradient(140deg,${TILE_BG[i % TILE_BG.length]},#14261c)`}"><span class="ic">${ICON[ic] || ICON.pin}</span><b>${esc(t)}</b></a>`;
+  const o = (((S.cms || {}).explore || {}).items || []).find((x) => x.id === id) || {};
+  if (o.on === false) return '';
+  const pic = o.image ? (/^m_/.test(o.image) ? media(o.image) : o.image) : img;
+  const fx = o.focal_x ?? 50, fy = o.focal_y ?? 50;
+  return `<a class="tile" href="/explore/${id}" style="${pic ? `background-image:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.55)),url('${attr(pic)}');background-size:cover;background-position:${fx}% ${fy}%` : `background:linear-gradient(140deg,${TILE_BG[i % TILE_BG.length]},#14261c)`}"${o.alt ? ` aria-label="${attr((o.title || t) + ': ' + o.alt)}"` : ''}><span class="ic">${ICON[ic] || ICON.pin}</span><b>${esc(o.title || t)}</b></a>`;
 }
 
 const SECTIONS_DEFAULT = ['quick', 'value', 'botw', 'featured', 'events', 'explore', 'photos', 'community', 'tools', 'games', 'kids', 'supporters'];

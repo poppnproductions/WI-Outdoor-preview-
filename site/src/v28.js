@@ -151,7 +151,9 @@ export function cleanCms(key, v) {
   if (key === 'seo') return Object.fromEntries(Object.entries(v || {}).slice(0, 80).map(([k, x]) => [String(k).slice(0, 80), { title: t(x && x.title, 70), desc: t(x && x.desc, 170) }]));
   if (key === 'theme') return { accent: /^#[0-9a-f]{6}$/i.test(v.accent || '') ? v.accent : '', green: /^#[0-9a-f]{6}$/i.test(v.green || '') ? v.green : '' };
   if (['about', 'more', 'footer'].includes(key)) return { title: t(v.title, 100), body: t(v.body, 20000) };
-  if (key === 'explore' || key === 'tools') return { items: (Array.isArray(v.items) ? v.items : []).slice(0, 30).map((x) => ({ id: t(x.id, 30), title: t(x.title, 60), text: t(x.text, 200), on: x.on !== false })).filter((x) => x.id) };
+  if (key === 'explore' || key === 'tools') return { items: (Array.isArray(v.items) ? v.items : []).slice(0, 30).map((x) => ({ id: t(x.id, 30), title: t(x.title, 60), text: t(x.text, 200), on: x.on !== false,
+    ...(key === 'explore' ? { image: /^\/img\/[a-z0-9/_-]+\.(jpg|png|webp)$/.test(x.image || '') || okMedia(x.image) ? x.image : '', alt: t(x.alt, 200),
+      focal_x: Math.max(0, Math.min(100, Math.round(Number(x.focal_x ?? 50)))), focal_y: Math.max(0, Math.min(100, Math.round(Number(x.focal_y ?? 50)))) } : {}) })).filter((x) => x.id) };
   return null;
 }
 export async function publishedCms(db) {
