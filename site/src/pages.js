@@ -70,7 +70,7 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
 <div id="shell-foot"></div><div id="shell-bottom"></div>
 <script type="module" src="/app/app.js"></script></body></html>`;
 }
-export const VERSION = '28.0.0';
+export const VERSION = '28.0.1';
 
 export async function renderPage(req, env, url) {
   const path = url.pathname.replace(/\/+$/, '') || '/';

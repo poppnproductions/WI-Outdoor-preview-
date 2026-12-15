@@ -1,7 +1,7 @@
 // Wisconsin Outdoors service worker: fast repeat visits and a friendly offline page.
 // Never caches account, message, admin or API answers (private or always-fresh data).
-const V = 'wo28-v2';
-const SHELL = ['/app/app.css?v=28.0.0', '/app/app.js', '/app/icons.js', '/app/ui.js', '/img/logo-white.png', '/img/icon-192.png', '/offline'];
+const V = 'wo28-v3';
+const SHELL = ['/app/app.css?v=28.0.1', '/app/app.js', '/app/icons.js', '/app/ui.js', '/img/logo-white.png', '/img/icon-192.png', '/offline'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });

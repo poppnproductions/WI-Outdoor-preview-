@@ -36,11 +36,16 @@ export function bizCard(l, { compact = false } = {}) {
     <button class="btn sm ghost" data-save="listing:${attr(l.id)}" data-label="${attr(l.name)}" aria-label="Save ${attr(l.name)}">${ICON.save}</button></div></article>`;
 }
 
+const todayYmd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+// A season or multi-day event that already started and is still open: shown as "Open now, to <end>", never as an old start date.
+export const ongoing = (e) => String(e.starts || '').slice(0, 10) < todayYmd() && e.ends && String(e.ends).slice(0, 10) >= todayYmd();
+// Upcoming dated events first, then seasons that are open now.
+export const upcomingFirst = (E) => [...E.filter((e) => !ongoing(e)), ...E.filter(ongoing)];
 export function eventCard(e) {
   const d = new Date(e.starts);
   const dnr = /DNR/i.test(e.organizer || '');
   return `<article class="card pad" style="display:flex;gap:12px">
-    <div style="text-align:center;min-width:54px"><div class="kicker">${esc(fmtDate(e.starts, { month: 'short' }))}</div><div style="font:800 28px/1 'Barlow Condensed',sans-serif">${esc(fmtDate(e.starts, { day: 'numeric' }))}</div></div>
+    ${ongoing(e) ? `<div style="text-align:center;min-width:54px"><div class="kicker">Open</div><div style="font:800 22px/1 'Barlow Condensed',sans-serif">NOW</div><div class="small mute" style="font-size:11px;margin-top:2px">to ${esc(fmtDate(e.ends, { month: 'short', day: 'numeric' }))}</div></div>` : `<div style="text-align:center;min-width:54px"><div class="kicker">${esc(fmtDate(e.starts, { month: 'short' }))}</div><div style="font:800 28px/1 'Barlow Condensed',sans-serif">${esc(fmtDate(e.starts, { day: 'numeric' }))}</div></div>`}
     <div style="min-width:0"><h3 style="font-size:19px"><a href="/events/${encodeURIComponent(e.id)}">${esc(e.title)}</a></h3>
     <div class="mute small">${/T00:00/.test(e.starts || '') ? '' : esc(fmtTime(e.starts)) + ' · '}${esc(e.venue || e.town || 'Wisconsin')}${e.county ? ' · ' + esc(e.county) + ' County' : ''}</div>
     <div class="row" style="margin-top:6px">${e.admission === 'free' ? '<span class="badge">Free</span>' : ''}${dnr ? '<span class="tag">DNR season</span>' : ''}${e.category ? `<span class="tag">${esc(e.category)}</span>` : ''}</div></div></article>`;
