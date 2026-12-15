@@ -76,8 +76,10 @@ export async function maps(main) {
   const act = ACT[q.get('act')] || null;
   const on = new Set(store.get('map_layers', ['boat', 'camp', 'park', 'trail', 'range', 'fish', 'business']));
   if (act) { on.clear(); act.layers.forEach((l) => on.add(l)); on.add('business'); }
+  const dnrOn = new Set(store.get('map_dnr', []));
   main.innerHTML = `<div class="wrap sec" style="padding-bottom:8px">${crumbs([['Maps']])}<h1>Wisconsin outdoor maps</h1>
    <div class="row" style="margin:10px 0"><div class="chips" id="layers" role="group" aria-label="Map layers">${['boat', 'camp', 'park', 'trail', 'range', 'fish', 'business'].map((k) => `<button class="chip" aria-pressed="${on.has(k)}" data-l="${k}">${ICON[LAYER_INFO[k][1]]} ${esc(LAYER_INFO[k][0])}</button>`).join('')}</div></div>
+   <div class="row" style="margin:-4px 0 10px"><span class="small mute">Live Wisconsin DNR layers:</span><div class="chips" id="dnrl" role="group" aria-label="DNR layers">${DNR_LAYERS.map(([k, t]) => `<button class="chip" aria-pressed="${dnrOn.has(k)}" data-d="${k}">${esc(t)}</button>`).join('')}</div></div>
    <div class="row" style="margin-bottom:10px"><label class="sr" for="mq">Filter</label><input id="mq" class="field" style="max-width:280px" placeholder="Filter by name or county" value="${attr(q.get('q') || '')}"><button class="btn" id="near">${ICON.pin} Near me</button><span class="mute small" id="mcount"></span></div>
    <div class="mapwrap"><div class="list" id="mlist" aria-label="Places in view"></div><div id="map" role="application" aria-label="Map"></div></div>
    <p class="src">Map data © OpenStreetMap contributors. Place data from public sources; check details before you go. ${adSlot('maps') ? '' : ''}</p>${adSlot('maps')}</div>`;
@@ -97,6 +99,14 @@ export async function maps(main) {
     cluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50 }); map.addLayer(cluster);
     map.on('moveend', list);
   }
+  const dnr = {};
+  if (map) {
+    dnr.land = dnrImage(L, map, DNR.land, '7,8,9', 0.5); dnr.pub = dnrImage(L, map, DNR.pub, '0,1,2,3,4', 0.45); dnr.rec = dnrImage(L, map, DNR.rec, '1,2,3', 0.9);
+    dnr.boat = dnrPoints(L, map, 'boat'); dnr.shore = dnrPoints(L, map, 'fish');
+    for (const k of dnrOn) dnr[k] && dnr[k].show(true);
+    map.on('click', (e) => dnrIdentify(L, map, e.latlng, dnrOn));
+  }
+  $('#dnrl').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const k = b.dataset.d; dnrOn.has(k) ? dnrOn.delete(k) : dnrOn.add(k); b.setAttribute('aria-pressed', String(dnrOn.has(k))); store.set('map_dnr', [...dnrOn]); if (dnr[k]) dnr[k].show(dnrOn.has(k)); if ((k === 'boat' || k === 'shore') && dnrOn.has(k) && map && map.getZoom() < 9) toast('Zoom in closer to see each DNR site.'); };
   const markers = new Map();
   function draw() {
     const f = ($('#mq').value || '').toLowerCase();
@@ -117,6 +127,68 @@ export async function maps(main) {
   $('#near').onclick = () => locate((pos) => { me = pos; if (map) { map.setView([pos.lat, pos.lon], 10); L.circleMarker([pos.lat, pos.lon], { radius: 8, color: '#e5631b' }).addTo(map).bindPopup('You are here'); } list(); });
   draw();
   const pl = q.get('place'); if (pl && markers.get(pl)) setTimeout(() => cluster.zoomToShowLayer(markers.get(pl), () => markers.get(pl).openPopup()), 300);
+}
+// ---------- live Wisconsin DNR map services (same sources the live site used) ----------
+const DNR = {
+  land: 'https://dnrmaps.wi.gov/arcgis/rest/services/LF_DML/LF_DNR_MGD_PROP_WTM_Ext/MapServer',
+  pub: 'https://dnrmaps.wi.gov/arcgis/rest/services/LF_DML/LF_DNR_PUBLIC_LAND_WTM_Ext/MapServer',
+  rec: 'https://dnrmaps.wi.gov/arcgis/rest/services/LF_DML/LF_DNR_REC_OPPS_WTM_Ext/MapServer',
+  boat: 'https://dnrmaps.wi.gov/arcgis2/rest/services/PR_Recreation/PR_Boat_Access_Shore_Fishing_WTM_Ext/MapServer',
+};
+const DNR_LAYERS = [['land', 'DNR-managed land'], ['pub', 'Public hunting land'], ['rec', 'DNR recreation'], ['boat', 'DNR boat launches'], ['shore', 'DNR shore fishing']];
+function dnrImage(L, map, url, layers, opacity) {
+  let cur = null, on = false, tok = 0;
+  function upd() {
+    if (!on) return; const b = map.getBounds(), sz = map.getSize(), my = ++tok;
+    const u = url + '/export?bbox=' + [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(5)).join(',') + '&bboxSR=4326&imageSR=3857&size=' + sz.x + ',' + sz.y + '&format=png32&transparent=true&dpi=96&layers=show:' + layers + '&f=image';
+    const img = L.imageOverlay(u, b, { opacity: opacity || 0.55, interactive: false }); img.addTo(map);
+    img.once('load', () => { if (my !== tok) { map.removeLayer(img); return; } if (cur) map.removeLayer(cur); cur = img; });
+    img.once('error', () => map.removeLayer(img));
+  }
+  map.on('moveend', upd);
+  return { show(v) { on = v; if (v) upd(); else { tok++; if (cur) { map.removeLayer(cur); cur = null; } } } };
+}
+function dnrPoints(L, map, kind) {
+  const grp = L.layerGroup(); let on = false, tok = 0, failed = false;
+  const lyr = kind === 'boat' ? 2 : 1, col = kind === 'boat' ? '#2b6a87' : '#2f8f4e';
+  const fallback = dnrImage(L, map, DNR.boat, String(lyr), 0.95);
+  const nm = (a) => (kind === 'boat' ? a.LMS_BOAT_LANDING_NAME || 'Boat access' : a.FACILITY_NAME_TEXT || 'Shore fishing site');
+  function upd() {
+    if (!on) return;
+    if (failed) { fallback.show(true); return; }
+    if (map.getZoom() < 9) { grp.clearLayers(); return; }
+    const b = map.getBounds(), my = ++tok;
+    const q = DNR.boat + '/' + lyr + '/query?where=1%3D1&geometry=' + [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(4)).join(',') + '&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&resultRecordCount=1500&f=geojson';
+    fetch(q).then((r) => r.json()).then((g) => {
+      if (my !== tok || !on) return; grp.clearLayers();
+      for (const f of g.features || []) {
+        const c = f.geometry && f.geometry.coordinates; if (!c) continue; const a = f.properties || {};
+        L.circleMarker([c[1], c[0]], { radius: 6, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: 0.95 }).bindPopup(`<b>${esc(nm(a))}</b><br><span class="small">${esc([a.WATERBODY_NAME_TEXT, a.COUNTY_NAME_TEXT ? a.COUNTY_NAME_TEXT + ' County' : ''].filter(Boolean).join(' · '))}</span>${a.RAMP_TYPE_CODE ? '<br>Ramp: ' + esc(a.RAMP_TYPE_CODE) : ''}<br><a href="${attr(directions(c[1], c[0]))}" target="_blank" rel="noopener">Directions</a><br><span class="small mute">Source: Wisconsin DNR</span>`).addTo(grp);
+      }
+    }).catch(() => { failed = true; grp.clearLayers(); fallback.show(true); });
+  }
+  map.on('moveend', upd);
+  return { show(v) { on = v; if (v) { grp.addTo(map); upd(); } else { tok++; map.removeLayer(grp); fallback.show(false); } } };
+}
+function dnrIdentify(L, map, ll, dnrOn) {
+  if (!dnrOn.has('land') && !dnrOn.has('pub')) return;
+  const b = map.getBounds(), sz = map.getSize();
+  const url = (dnrOn.has('pub') ? DNR.pub : DNR.land) + '/identify?geometry=' + ll.lng.toFixed(5) + ',' + ll.lat.toFixed(5) + '&geometryType=esriGeometryPoint&sr=4326&tolerance=3&mapExtent=' + [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',') + '&imageDisplay=' + sz.x + ',' + sz.y + ',96&layers=visible&returnGeometry=false&f=json';
+  fetch(url).then((r) => r.json()).then((j) => {
+    const r = (j.results || [])[0]; if (!r) return; const a = r.attributes || {};
+    const name = a.PROP_NAME || a.PROPERTY_NAME || a.NAME || a.Name || r.value || r.layerName;
+    L.popup().setLatLng(ll).setContent(`<b>${esc(name || 'Public land')}</b><br><span class="small">${esc(r.layerName || '')}</span><br><span class="small mute">Source: Wisconsin DNR. Check DNR rules before you go.</span>`).openOn(map);
+  }).catch(() => {});
+}
+async function countyLaunches(name) {
+  const el = document.getElementById('dnrboat'); if (!el) return;
+  const q = DNR.boat + "/2/query?where=" + encodeURIComponent("UPPER(COUNTY_NAME_TEXT) LIKE '" + name.toUpperCase().replace(/'/g, "''") + "%'") + '&outFields=LMS_BOAT_LANDING_NAME,WATERBODY_NAME_TEXT&returnGeometry=true&outSR=4326&resultRecordCount=400&f=geojson';
+  try {
+    const g = await (await fetch(q)).json(); const F = (g.features || []).filter((f) => f.geometry);
+    if (!F.length) { el.innerHTML = '<p class="mute small">No DNR boat launches listed for this county. <a href="https://dnr.wisconsin.gov/topic/Boat/Access" target="_blank" rel="noopener">DNR boat access</a></p>'; return; }
+    F.sort((a, b) => String(a.properties.WATERBODY_NAME_TEXT || '').localeCompare(String(b.properties.WATERBODY_NAME_TEXT || '')));
+    el.innerHTML = `<p class="small mute">${F.length} launches · <a href="/maps?q=${encodeURIComponent(name)}">See them on the map</a></p><div class="dir">${F.slice(0, 60).map((f) => { const a = f.properties, c = f.geometry.coordinates; return `<div class="card pad"><b>${esc(a.LMS_BOAT_LANDING_NAME || 'Boat launch')}</b><br><span class="small">${esc(a.WATERBODY_NAME_TEXT || '')}</span><br><a class="small" href="${attr(directions(c[1], c[0]))}" target="_blank" rel="noopener">Directions</a></div>`; }).join('')}</div>${F.length > 60 ? `<p class="small mute">Showing 60 of ${F.length}. Turn on "DNR boat launches" on the map to see all.</p>` : ''}`;
+  } catch { el.innerHTML = '<p class="mute small">DNR boat launch list could not load right now. <a href="https://dnr.wisconsin.gov/topic/Boat/Access" target="_blank" rel="noopener">Open DNR boat access</a></p>'; }
 }
 export function dist(a, b) { const R = 3958.8, r = (x) => (x * Math.PI) / 180; const dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 function locate(cb) {
@@ -214,8 +286,10 @@ export async function county(main, slug) {
    <div class="row"><a class="btn pri" href="/maps?q=${encodeURIComponent(name)}">${ICON.map} Map</a><a class="btn" href="/tools/conditions?county=${encodeURIComponent(name)}">${ICON.sun} Conditions</a></div>
    <section class="sec">${head('Businesses', B.length + ' listed', '<a href="/add-business">Add one</a>')}${B.length ? pager(B, 9, (l) => bizCard(l)) : empty('No businesses listed here yet.', '<a class="btn pri" href="/add-business">Add a business</a>')}</section>
    ${P.length ? `<section class="sec">${head('Places', P.length)}${pager(P, 9, placeCard)}</section>` : ''}
+   <section class="sec">${head('DNR boat launches', '', '<span class="small mute">Live from Wisconsin DNR</span>')}<div id="dnrboat"><p class="mute small">Loading boat launches…</p></div></section>
    <section class="sec">${head('Events')}${E.length ? `<div class="two">${E.map(eventCard).join('')}</div>` : empty('No upcoming events here.')}</section></div>`;
   markSaved(main);
+  countyLaunches(name);
 }
 
 // ---------- tools ----------
@@ -353,10 +427,20 @@ async function answer(q, ai) {
     if (/today|tonight/.test(t)) { const d = now.toISOString().slice(0, 10); E = E.filter((e) => String(e.starts).slice(0, 10) <= d && String(e.ends || e.starts).slice(0, 10) >= d); }
     if (/tournament/.test(t)) E = E.filter((e) => /tournament/i.test(e.title));
     E = E.filter(inArea).slice(0, 6);
-    out.push(E.length ? `<p><b>Events${where}:</b></p><ul style="padding-left:18px;margin:4px 0">${E.map((e) => `<li><a href="/events/${attr(e.id)}">${esc(e.title)}</a> <span class="small mute">${esc(fmtDate(e.starts, { month: 'short', day: 'numeric' }))}${e.town ? ' · ' + esc(e.town) : ''}</span></li>`).join('')}</ul><p><a href="/events">Full calendar</a></p>` : `<p>No events on the calendar${where} for that time yet. <a href="/events">See the full calendar</a> or <a href="/events#add">add one</a>.</p>`);
+    out.push(E.length ? `<p><b>Events${where}:</b></p><ul style="padding-left:18px;margin:4px 0">${E.map((e) => `<li><a href="/events/${attr(e.id)}">${esc(e.title)}</a> <span class="small mute">${String(e.starts).slice(0, 10) < now.toISOString().slice(0, 10) && e.ends ? 'Open now, through ' + esc(fmtDate(e.ends, { month: 'short', day: 'numeric' })) : esc(fmtDate(e.starts, { month: 'short', day: 'numeric' }))}${e.town ? ' · ' + esc(e.town) : ''}</span></li>`).join('')}</ul><p><a href="/events">Full calendar</a></p>` : `<p>No events on the calendar${where} for that time yet. <a href="/events">See the full calendar</a> or <a href="/events#add">add one</a>.</p>`);
   }
   for (const [re, layer, label] of ASK_LAYERS) if (re.test(t)) {
     const P = places().filter((p) => String(p.layer || '').includes(layer) && inArea(p)).slice(0, 8);
+    if (!P.length && layer === 'boat' && (county || town)) {
+      const cn = county || (listings().find((l) => l.town === town) || {}).county;
+      if (cn) {
+        try {
+          const g = await (await fetch(DNR.boat + "/2/query?where=" + encodeURIComponent("UPPER(COUNTY_NAME_TEXT) LIKE '" + cn.toUpperCase().replace(/'/g, "''") + "%'") + '&outFields=LMS_BOAT_LANDING_NAME,WATERBODY_NAME_TEXT&returnGeometry=true&outSR=4326&resultRecordCount=400&f=geojson')).json();
+          const F = (g.features || []).filter((f) => f.geometry);
+          if (F.length) { out.push(`<p><b>Wisconsin DNR boat launches in ${esc(cn)} County</b> (${F.length}):</p><ul style="padding-left:18px;margin:4px 0">${F.slice(0, 8).map((f) => `<li>${esc(f.properties.LMS_BOAT_LANDING_NAME || 'Boat launch')} <span class="small mute">${esc(f.properties.WATERBODY_NAME_TEXT || '')}</span> · <a href="${attr(directions(f.geometry.coordinates[1], f.geometry.coordinates[0]))}" target="_blank" rel="noopener">Directions</a></li>`).join('')}</ul><p><a href="/county/${attr(slugify(cn))}-county">All ${F.length} on the ${esc(cn)} County page</a> · <span class="small mute">Source: Wisconsin DNR, live</span></p>`); continue; }
+        } catch {}
+      }
+    }
     out.push(P.length ? `<p><b>${label}${where}:</b></p><ul style="padding-left:18px;margin:4px 0">${P.map((p) => `<li>${esc(p.name)} <span class="small mute">${esc(p.county ? p.county + ' County' : '')}</span> · <a href="${attr(directions(p.lat, p.lon))}" target="_blank" rel="noopener">Directions</a> · <a href="/maps?place=${attr(p.id)}">Map</a></li>`).join('')}</ul><p><a href="/maps?act=${layer === 'boat' ? 'boating' : layer === 'camp' ? 'camping' : layer === 'range' ? 'ranges' : layer === 'trail' ? 'hiking' : 'parks'}${county ? '&q=' + encodeURIComponent(county) : ''}">See them all on the map</a></p>`
       : `<p>I don't have ${label.toLowerCase()}${where} on the map yet. <a href="/maps">Open the map</a> to look nearby, or <a href="/feedback">tell us about one</a>.</p>`);
   }

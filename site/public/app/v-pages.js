@@ -19,10 +19,14 @@ export async function about(main) {
   setMeta('About', 'About Wisconsin Outdoors.');
   main.innerHTML = `<div class="wrap sec narrow">${crumbs([['About']])}<h1>${esc(c.title || 'About Wisconsin Outdoors')}</h1>${c.body ? paras(c.body) : `
    <p class="fhp" style="font-size:34px">Fish. Hunt. Play.</p>
-   <p>Wisconsin Outdoors started in 2017 as a community for people who love the Wisconsin outdoors. Today it is one place to find real local places and businesses, plan trips, print branded planners, see events and conditions, share outdoor life, play games, and recognize the people and causes that keep Wisconsin's outdoor traditions going.</p>
-   <p>Everyone is invited: lifelong hunters and anglers, families, first-timers, veterans and people who need accessible options.</p>
+   <p style="font-size:1.2rem">Wisconsin Outdoors is a growing statewide community and discovery platform for everything outdoors in Wisconsin, and everyone is invited.</p>
+   <p>The goal is to make it easier for people to find places to go, things to do, local businesses to support, events to attend, and other people who share their interests. From fishing, hunting, camping, hiking, paddling, boating, trails, parks, wildlife and winter recreation to family activities and new outdoor experiences, Wisconsin Outdoors is being built as one home for the state's outdoor community.</p>
+   <p>A major part of the vision is expanding access. Wisconsin Outdoors especially cares about helping children, veterans, people with disabilities or special needs, inner-city families, and anyone who may not have had someone to take them fishing, hunting, camping or exploring. The platform will also recognize the people, organizations and businesses already doing good work in Wisconsin's outdoor communities.</p>
+   <p>Wisconsin Outdoors is still growing. Community participation, local knowledge, responsible businesses and honest feedback will help shape what it becomes.</p>
+   <p><b>Everything outdoors in Wisconsin. Everyone is invited.</b></p>
+   <figure style="margin:0 0 14px"><img src="/img/owner/owner-9.jpg" alt="Sunset over a Wisconsin marsh" style="width:100%;border-radius:14px;display:block"><figcaption class="small mute">Photo: Wisconsin Outdoors</figcaption></figure>
    <h2>What we stand for</h2><ul><li>Wisconsin first: local places, local businesses, local people.</li><li>Safe and kind: a person reviews reports, and kids are protected.</li><li>Honest: paid spots are labeled, and official DNR rules always come first.</li><li>Your data is not for sale.</li></ul>`}
-   <p><a class="btn" href="/feedback">Contact us</a> <a class="btn ghost" href="/supporters">Our supporters</a></p></div>`;
+   <p><a class="btn pri" href="/join">Join free</a> <a class="btn" href="/directory">Browse the directory</a> <a class="btn" href="/maps">Explore the maps</a> <a class="btn ghost" href="/feedback">Contact us</a> <a class="btn ghost" href="/supporters">Our supporters</a></p></div>`;
 }
 export async function feedback(main) {
   setMeta('Feedback and contact', 'Tell Wisconsin Outdoors what to fix or add.');
