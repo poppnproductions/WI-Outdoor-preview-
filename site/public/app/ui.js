@@ -22,7 +22,7 @@ export function bizCard(l, { compact = false } = {}) {
   const paid = l.page && l.page !== 'none';
   const pic = l.logo_media_id || l.image_media_id;
   const img = paid && pic
-    ? `<a class="bizimg ${l.logo_media_id && !l.image_media_id ? 'logo' : ''}" href="${bizHref(l)}" style="background-image:url('${media(l.image_media_id || l.logo_media_id)}')" aria-label="${attr(l.name)}"></a>`
+    ? `<a class="bizimg ${l.logo_media_id && !l.image_media_id ? 'logo' : ''}" href="${bizHref(l)}" style="background-image:url('${media(l.image_media_id || l.logo_media_id)}'),linear-gradient(140deg,#1f4a35,#14261c)" aria-label="${attr(l.name)}"></a>`
     : `<${paid ? `a href="${bizHref(l)}"` : 'div'} class="bizimg icon" aria-hidden="true">${ICON[categoryIcon(l.category, l.icon)]}</${paid ? 'a' : 'div'}>`;
   const tag = l.botm ? '<span class="badge blaze">Business of the Month</span>' : l.tier === 'growth' ? '<span class="badge">Featured partner</span>' : l.tier === 'starter' ? '<span class="badge">Partner</span>' : '';
   const dir = l.lat != null || l.address ? `<a class="btn sm" href="${attr(directions(l.lat, l.lon, l.address))}" target="_blank" rel="noopener">${ICON.pin} Directions</a>` : '';

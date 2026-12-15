@@ -3,6 +3,7 @@
 import { $, $$, esc, attr, S, api, ICON, setMeta, toast, sheet, closeSheet, formData, countyOptions, media, go, me, boot, store, money } from './app.js';
 import { crumbs, empty } from './ui.js';
 import { shrink, upload } from './v-social.js';
+import { FEAT } from './v-biz.js';
 
 const next = () => { const n = new URLSearchParams(location.search).get('next') || '/account'; return /^\/[a-z0-9/_?=&.-]*$/i.test(n) && !n.startsWith('//') ? n : '/account'; };
 const pwHelp = 'At least 10 characters. A short sentence works well.';
@@ -26,7 +27,7 @@ export async function join(main) {
   const F = (S.boot && S.boot.founding) || { taken: 0, cap: 50 };
   main.innerHTML = `<div class="wrap sec narrow"><h1>Join Wisconsin Outdoors</h1>
    <div class="chips" role="group" aria-label="I am joining as">${[['member', 'Community member'], ['business', 'Business'], ['nonprofit', 'Nonprofit / club'], ['creator', 'Creator'], ['podcast', 'Podcast']].map(([k, t]) => `<a class="chip ${k === type ? 'on' : ''}" href="/join?type=${k}">${t}</a>`).join('')}</div>
-   ${p ? `<div class="card pad" style="margin-top:12px"><b>Plan: ${esc(p.name)}</b> · ${p.cents ? (p.founder && F.taken < F.cap ? `${money(p.founder)}/mo Founding Partner rate (regular ${money(p.cents)})` : money(p.cents) + '/mo') : 'Free'} <a class="small" href="/pricing">change</a></div>` : ''}
+   ${p ? `<div class="card pad" style="margin-top:12px"><b>Plan: ${esc(p.name)}</b> · ${p.cents ? (p.founder && F.taken < F.cap ? `${money(p.founder)}/mo Founding Partner rate (regular ${money(p.cents)})` : money(p.cents) + '/mo') : 'Free'} <a class="small" href="/pricing">change</a><ul class="small" style="margin:6px 0 0;padding-left:18px">${FEAT(p).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
    <form id="jf" class="card pad stack" style="margin-top:12px">
     <label class="f">${type === 'member' ? 'Your name' : type === 'business' ? 'Business name' : type === 'nonprofit' ? 'Organization name' : 'Name of your channel or show'}<input class="field" name="name" required maxlength="160"></label>
     <label class="f">Email<input class="field" type="email" name="email" required autocomplete="email"></label>

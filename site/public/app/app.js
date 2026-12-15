@@ -38,6 +38,12 @@ export async function api(path, opts = {}) {
 
 // ---------- session + boot data ----------
 export const S = { me: null, boot: null, counts: null, cms: {} };
+// No broken pictures, ever: a picture that fails to load is removed from galleries/strips, or swapped for the logo elsewhere.
+document.addEventListener('error', (e) => {
+  const im = e.target; if (!im || im.tagName !== 'IMG' || im.dataset.failed) return; im.dataset.failed = '1';
+  const fig = im.closest('figure, .gal, .gallery, .carousel > *');
+  if (fig) fig.remove(); else { im.src = '/img/logo.png'; im.style.objectFit = 'contain'; im.style.background = '#1f4a35'; }
+}, true);
 // 10% commitment (Melissa, Dec 15 2026). Wisconsin Outdoors is a business, not a charity: no tax promises.
 export const FUND_TEXT = '10% of every paid plan, Supporter membership and sponsorship goes to the Outdoor Access Fund: First Cast rods and tackle boxes for kids, youth fishing and hunting outings, and veteran outings. This is Wisconsin Outdoors\' own commitment (we are a business, not a charity), and the totals will be posted here.';
 export const fundCard = () => `<div class="card pad" style="border:2px solid var(--blaze);margin:14px 0"><b>Outdoor Access Fund</b><p class="small" style="margin:4px 0 0">${esc(FUND_TEXT)}</p></div>`;
