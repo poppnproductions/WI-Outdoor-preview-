@@ -242,25 +242,20 @@ export async function tool(main, id) {
 const TOOLS = {
   async ask(box) {
     const ai = await api('/api/ai/status');
-    box.innerHTML = `<div class="chat" id="chat"><div class="bub ai">Hi! Ask about places, events, businesses or rules. I answer from what is on Wisconsin Outdoors and link official sources. For rules, the Wisconsin DNR always has the final word.</div></div>
+    box.innerHTML = `<div class="chat" id="chat" aria-live="polite"><div class="bub ai">Hi! Ask me about Wisconsin places, launches, parks, trails, ranges, events, businesses, weather or rules. I answer from Wisconsin Outdoors' own map, calendar and directory, and I link the official source. Try:<div class="chips" style="margin-top:8px">${['Boat launches in Winnebago County', 'Events this weekend', 'Bait shops near Oshkosh', 'Camping in Vilas County', 'Do I need a fishing license?', 'Ice conditions'].map((q) => `<button class="chip" data-q="${attr(q)}">${esc(q)}</button>`).join('')}</div></div></div>
      <form id="askf" class="row" style="margin-top:12px"><label class="sr" for="aq">Your question</label><input id="aq" class="field" style="flex:1" placeholder="Where can I launch a boat in Winnebago County?" required><button class="btn pri">Ask</button></form>
-     <p class="src">${ai.ok && ai.on ? 'Answers use a writing helper and the site\'s own data. Double-check anything important.' : 'Answers come from a search of the site\'s own places, events and businesses.'}</p>`;
-    $('#askf').onsubmit = async (e) => {
-      e.preventDefault(); const q = $('#aq').value.trim(); if (!q) return; $('#aq').value = '';
+     <p class="src">Answers come from the site's own places, events and businesses${ai.ok && ai.on ? ', with a writing helper' : ''}. Official DNR rules always control.</p>`;
+    const ask = async (q) => {
       const chat = $('#chat'); chat.insertAdjacentHTML('beforeend', `<div class="bub me">${esc(q)}</div><div class="bub ai" id="pending">Looking…</div>`);
-      let html = '';
-      if (ai.ok && ai.on) { const r = await api('/api/ai/ask', { method: 'POST', body: { q } }); if (r.ok && r.answer) html = esc(r.answer).replace(/\n/g, '<br>'); }
-      const s = await api('/api/search?q=' + encodeURIComponent(q.replace(/\b(where|can|i|a|the|in|to|is|are|what|how|do|for|near|my)\b/gi, ' ').replace(/\s+/g, ' ').trim() || q));
-      const groups = (s.groups || []).filter((g) => g.items.length);
-      const abstain = !groups.length;
-      if (!html) html = abstain ? 'I don\'t have a trustworthy answer for that, so I won\'t guess. Try a county, lake, town or kind of place, check the <a href="/dnr-licensing">official DNR links</a>, or send the question to a person.' : 'Here is what I found on Wisconsin Outdoors:';
-      html += groups.slice(0, 4).map((g) => `<div style="margin-top:8px"><b>${esc(g.label)}</b><ul style="margin:4px 0;padding-left:18px">${g.items.slice(0, 4).map((it) => `<li><a href="${attr(it.url)}">${esc(it.title)}</a>${it.sub ? ` <span class="small mute">${esc(it.sub)}</span>` : ''}</li>`).join('')}</ul></div>`).join('');
-      if (/licen|season|limit|regulat|rule|bag|tag/i.test(q)) html += '<p class="small" style="margin-top:8px">Rules: <a href="https://dnr.wisconsin.gov/topic/Fishing/Regulations" target="_blank" rel="noopener">DNR fishing regulations</a> · <a href="https://dnr.wisconsin.gov/topic/hunt/regulations" target="_blank" rel="noopener">DNR hunting regulations</a> · <a href="https://gowild.wi.gov/" target="_blank" rel="noopener">Go Wild licenses</a></p>';
-      html += `<p class="src" style="margin-top:8px">Source: Wisconsin Outdoors listings, places and events (updated ${esc(fmtDate(S.boot.generated, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}).</p>`;
-      if (abstain || /safe|ice thick|legal|allowed|can i/i.test(q)) html += `<button class="btn sm" data-esc="${attr(q)}">Send this question to a person</button>`;
+      $('#pending').scrollIntoView({ block: 'nearest' });
+      const html = await answer(q, ai);
       $('#pending').outerHTML = `<div class="bub ai">${html}</div>`;
       $$('[data-esc]', box).forEach((b) => b.onclick = async () => { const r = await api('/api/submit', { method: 'POST', body: { kind: 'feedback', fields: { topic: 'Ask Wisconsin Outdoors question', message: b.dataset.esc } } }); b.outerHTML = r.ok ? '<span class="small">Sent. A person will look at it.</span>' : `<span class="err small">${esc(r.error)}</span>`; });
+      markSaved(box);
     };
+    box.addEventListener('click', (e) => { const c = e.target.closest('[data-q]'); if (c) ask(c.dataset.q); });
+    $('#askf').onsubmit = (e) => { e.preventDefault(); const q = $('#aq').value.trim(); if (q) { $('#aq').value = ''; ask(q); } };
+    const q0 = new URLSearchParams(location.search).get('q'); if (q0) ask(q0);
   },
   async 'near-me'(box) {
     box.innerHTML = `<button class="btn pri" id="go">${ICON.pin} Find what's near me</button><p class="small mute">Your location stays on this device.</p><div id="res"></div>`;
@@ -328,6 +323,62 @@ const TOOLS = {
     box.innerHTML = `<p>Call ahead to confirm accessible piers, paths and restrooms; conditions change by season.</p><ul><li><a href="https://dnr.wisconsin.gov/topic/Accessible" target="_blank" rel="noopener">Wisconsin DNR accessible outdoor recreation</a></li><li><a href="https://dnr.wisconsin.gov/topic/hunt/disabled" target="_blank" rel="noopener">DNR hunting permits and programs for people with disabilities</a></li><li><a href="/veterans">Veterans on Wisconsin Outdoors</a></li></ul><h2 style="font-size:20px">Parks and piers</h2><div class="dir">${places().filter((p) => /park|fish/.test(placeLayer(p))).slice(0, 12).map(placeCard).join('')}</div>`;
   },
 };
+
+// ---------- Ask Wisconsin Outdoors: understands the question and answers from the site's own data ----------
+const ASK_LAYERS = [[/launch|ramp|boat access|landing|put in/i, 'boat', 'Boat launches'], [/camp|campground|rv\b|tent/i, 'camp', 'Campgrounds'], [/state park|park\b|parks/i, 'park', 'Parks'],
+  [/trail|hike|hiking|bike|atv|snowmobile|walk/i, 'trail', 'Trails'], [/range|shoot|archery|gun club/i, 'range', 'Ranges'], [/pier|shore fishing|fishing spot|fishing pier/i, 'fish', 'Fishing spots']];
+const ASK_BIZ = [[/bait|tackle|lure/i, /bait|tackle|lure/i, 'Bait & tackle shops'], [/guide|charter|outfitter/i, /guide|charter|outfit/i, 'Guides & charters'], [/restaurant|supper club|eat|food|fish fry|bar\b/i, /restaur|food|bar|grill|supper|cafe/i, 'Places to eat'],
+  [/cabin|lodg|resort|motel|stay|hotel/i, /cabin|lodg|resort|motel|hotel/i, 'Places to stay'], [/marina|boat (repair|rental|dealer)|boats/i, /marina|boat/i, 'Boats & marinas'], [/archery shop|bow|pro shop|hunting (shop|store)|gear|sporting/i, /hunt|archery|gear|sport|outdoor/i, 'Outdoor shops']];
+async function answer(q, ai) {
+  const t = q.toLowerCase(), now = new Date();
+  const county = COUNTIES.find((c) => new RegExp('\\b' + c.toLowerCase().replace('.', '\\.') + '\\b').test(t));
+  const town = !county && [...new Set([...listings(), ...places()].map((x) => x.town).filter(Boolean))].find((x) => new RegExp('\\b' + x.toLowerCase() + '\\b').test(t));
+  const inArea = (x) => (!county || x.county === county) && (!town || x.town === town || (x.county && listings().some((l) => l.town === town && l.county === x.county)));
+  const where = county ? ` in ${county} County` : town ? ` near ${town}` : '';
+  const stamp = `<p class="src" style="margin-top:8px">From Wisconsin Outdoors' map, calendar and directory (updated ${esc(fmtDate(S.boot.generated, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Double-check before you go.</p>`;
+  const out = [];
+  // Rules and licenses: always the official source.
+  if (/licen|regulat|rule|season|bag limit|limit\b|size limit|tag\b|legal|allowed|permit|blaze orange/i.test(t)) {
+    out.push(`<p><b>Rules come from the Wisconsin DNR</b>, and they change. Official answers:</p><ul style="padding-left:18px;margin:4px 0">
+      <li><a href="https://gowild.wi.gov/" target="_blank" rel="noopener">Go Wild: buy fishing and hunting licenses</a> (most people 16 and older need a fishing license; free fishing weekends are the exception)</li>
+      <li><a href="https://dnr.wisconsin.gov/topic/Fishing/Regulations" target="_blank" rel="noopener">Fishing regulations, seasons and size/bag limits</a></li>
+      <li><a href="https://dnr.wisconsin.gov/topic/hunt/regulations" target="_blank" rel="noopener">Hunting regulations, zones and tags</a></li></ul><p><a href="/dnr-licensing">All DNR links</a></p>`);
+  }
+  if (/weather|forecast|rain|wind|ice|cold|temperature|sunrise|sunset/i.test(t)) {
+    out.push(`<p>${/ice/.test(t) ? '<b>Ice is never guaranteed safe.</b> Check it yourself with a spud bar, and ask a local bait shop about current ice. ' : ''}See the forecast, alerts, sunrise and sunset${where}: <a href="/tools/conditions${county ? '?county=' + encodeURIComponent(county) : ''}">Outdoor conditions</a>.</p>`);
+  }
+  if (/event|weekend|tournament|happening|today|tonight|this week|calendar|festival/i.test(t)) {
+    let E = events();
+    if (/weekend/.test(t)) { const d = now.getDay(), fri = new Date(now); fri.setDate(now.getDate() + (d === 6 ? -1 : d === 0 ? -2 : 5 - d)); const sun = new Date(fri); sun.setDate(fri.getDate() + 2); const a = fri.toISOString().slice(0, 10), b = sun.toISOString().slice(0, 10); E = E.filter((e) => String(e.starts).slice(0, 10) <= b && String(e.ends || e.starts).slice(0, 10) >= a); }
+    if (/today|tonight/.test(t)) { const d = now.toISOString().slice(0, 10); E = E.filter((e) => String(e.starts).slice(0, 10) <= d && String(e.ends || e.starts).slice(0, 10) >= d); }
+    if (/tournament/.test(t)) E = E.filter((e) => /tournament/i.test(e.title));
+    E = E.filter(inArea).slice(0, 6);
+    out.push(E.length ? `<p><b>Events${where}:</b></p><ul style="padding-left:18px;margin:4px 0">${E.map((e) => `<li><a href="/events/${attr(e.id)}">${esc(e.title)}</a> <span class="small mute">${esc(fmtDate(e.starts, { month: 'short', day: 'numeric' }))}${e.town ? ' · ' + esc(e.town) : ''}</span></li>`).join('')}</ul><p><a href="/events">Full calendar</a></p>` : `<p>No events on the calendar${where} for that time yet. <a href="/events">See the full calendar</a> or <a href="/events#add">add one</a>.</p>`);
+  }
+  for (const [re, layer, label] of ASK_LAYERS) if (re.test(t)) {
+    const P = places().filter((p) => String(p.layer || '').includes(layer) && inArea(p)).slice(0, 8);
+    out.push(P.length ? `<p><b>${label}${where}:</b></p><ul style="padding-left:18px;margin:4px 0">${P.map((p) => `<li>${esc(p.name)} <span class="small mute">${esc(p.county ? p.county + ' County' : '')}</span> · <a href="${attr(directions(p.lat, p.lon))}" target="_blank" rel="noopener">Directions</a> · <a href="/maps?place=${attr(p.id)}">Map</a></li>`).join('')}</ul><p><a href="/maps?act=${layer === 'boat' ? 'boating' : layer === 'camp' ? 'camping' : layer === 'range' ? 'ranges' : layer === 'trail' ? 'hiking' : 'parks'}${county ? '&q=' + encodeURIComponent(county) : ''}">See them all on the map</a></p>`
+      : `<p>I don't have ${label.toLowerCase()}${where} on the map yet. <a href="/maps">Open the map</a> to look nearby, or <a href="/feedback">tell us about one</a>.</p>`);
+  }
+  for (const [re, cat, label] of ASK_BIZ) if (re.test(t)) {
+    const B = listings().filter((l) => cat.test((l.category || '') + ' ' + (l.tagline || '')) && inArea(l)).slice(0, 8);
+    out.push(B.length ? `<p><b>${label}${where}:</b></p><ul style="padding-left:18px;margin:4px 0">${B.map((l) => `<li>${l.page && l.page !== 'none' ? `<a href="/business/${attr(l.slug || l.id)}">${esc(l.name)}</a>` : esc(l.name)} <span class="small mute">${esc([l.town, l.county && l.county + ' County'].filter(Boolean).join(', '))}</span>${l.lat != null ? ` · <a href="${attr(directions(l.lat, l.lon, l.address))}" target="_blank" rel="noopener">Directions</a>` : ''}</li>`).join('')}</ul><p><a href="/directory${county ? '?county=' + encodeURIComponent(county) : ''}">Whole directory</a></p>`
+      : `<p>No ${label.toLowerCase()}${where} are listed yet. <a href="/directory">Browse the directory</a> or <a href="/add-business">add one free</a>.</p>`);
+  }
+  if (/plan|trip|road trip|itinerar/i.test(t)) out.push('<p>Build a trip with stops, days and a free printable planner: <a href="/tools/road-trip">Road-trip planner</a>.</p>');
+  if (/pack|bring|checklist/i.test(t)) out.push('<p>Make a checklist for your trip: <a href="/tools/packing">Packing list</a>.</p>');
+  if (/kid|family|child/i.test(t)) out.push('<p>Family ideas: <a href="/tools/family">Family & kids finder</a> and <a href="/kids">Kids & Families</a>.</p>');
+  if (/price|cost|plan|list my|add my business|advertis/i.test(t) && /business|listing|advertis/i.test(t)) out.push('<p>Listing a business is free. See <a href="/pricing">plans and prices</a> or <a href="/add-business">add your business</a>.</p>');
+  if (!out.length) {
+    // Nothing matched a topic: fall back to the site search, then offer a person.
+    const s = await api('/api/search?q=' + encodeURIComponent(q.replace(/\b(where|can|i|a|the|in|to|is|are|what|how|do|for|near|my|me|find|any|good|best)\b/gi, ' ').replace(/\s+/g, ' ').trim() || q));
+    const groups = ((s && s.groups) || []).filter((g) => g.items.length);
+    if (groups.length) out.push('<p>Here is what I found on Wisconsin Outdoors:</p>' + groups.slice(0, 4).map((g) => `<div style="margin-top:6px"><b>${esc(g.label)}</b><ul style="margin:4px 0;padding-left:18px">${g.items.slice(0, 4).map((it) => `<li><a href="${attr(it.url)}">${esc(it.title)}</a>${it.sub ? ` <span class="small mute">${esc(it.sub)}</span>` : ''}</li>`).join('')}</ul></div>`).join(''));
+    else out.push(`<p>I don't have a trustworthy answer for that, so I won't guess. Try a county, lake, town or kind of place.</p><button class="btn sm" data-esc="${attr(q)}">Send this question to a person</button>`);
+  }
+  if (ai && ai.on) { const r = await api('/api/ai/ask', { method: 'POST', body: { q } }); if (r.ok && r.answer) out.unshift(`<p>${esc(r.answer).replace(/\n/g, '<br>')}</p>`); }
+  return out.join('') + stamp;
+}
 
 // ---------- helpers for tools ----------
 function gcal(e) {

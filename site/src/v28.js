@@ -1,7 +1,7 @@
 // Wisconsin Outdoors V28: site editor (CMS), ad inventory, Shop products, merch requests, Live Hub, Kids & Families with
 // parent-controlled permissions, contests (originals preserved), verified badges, the notification matrix and the
 // moderation helper. Every change here is ADD-ONLY: new tables and new columns. Nothing existing is renamed or removed.
-import { json, nowIso, randomId, clean, cleanUrl, isEmail, getSettings, notifyOwner, sendEmail, SCHEMA_STEPS, PLANS } from '../../shared/core.js';
+import { json, nowIso, randomId, clean, cleanUrl, isEmail, getSettings, notifyOwner, sendEmail, SCHEMA_STEPS, PLANS, monthSlotFor } from '../../shared/core.js';
 
 // ---------- schema (runs once per schema version, safe to run again) ----------
 export const V28_SCHEMA = [
@@ -695,11 +695,35 @@ const LIVE_CONTENT = {
     about: 'Homemade soft baits and jig heads, poured and painted by hand. Swimbaits, paddle tails, stick baits, underspins and custom-painted jig heads in colors that catch fish. Sold online and in tackle shops.',
   },
 };
+// Photos carried over from the old live page are also plain files on the site; serve those files directly (fast, no database work).
+export const STATIC_MEDIA = {};
+for (const c of Object.values(LIVE_CONTENT)) for (const name of [c.logo, c.hero, ...c.photos.map((p) => p[0])]) STATIC_MEDIA['m_' + (name.replace(/[^a-z0-9]/g, '') + 'livecontent').slice(0, 12)] = '/img/biz/' + name + '.jpg';
+// Wisconsin Outdoors decals from the live Shop page (same names, prices and text).
+const DECALS = [['pr-decalsmall', 'Small decal', '$12', 'About 4 inches. Truck windows, coolers, tackle boxes.', 'm_decalsmall01', '/img/logo.png'],
+  ['pr-decallarge', 'Large decal', '$20', 'About 10 inches. Back windows and trailers.', 'm_decallarge01', '/img/logo-white.png'],
+  ['pr-decalcustm', 'Custom decal', '$25', 'Your colors, your camo, or your name added.', 'm_decalcustm01', '/img/logo-white.png']];
+for (const d of DECALS) STATIC_MEDIA[d[4]] = d[5];
 let carried = false;
 export async function carryOverLiveContent(env) {
   if (carried || !env.ASSETS || !env.DB) return; carried = true;
   const db = env.DB;
   try {
+    // Owner decision (Dec 13): 716 Reaper Lures is Business of the Month for December 2026, as on the live site.
+    if (!(await db.prepare(`SELECT v FROM meta WHERE k='v28_botm_dec2026'`).first())) {
+      const slot = monthSlotFor(new Date('2026-12-15T18:00:00Z'));
+      const taken = await db.prepare(`SELECT id FROM bookings WHERE product='botm' AND slot_key=? AND status IN ('held','confirmed')`).bind(slot.key).first();
+      if (!taken && (await db.prepare(`SELECT id FROM listings WHERE id='wo-716reaper'`).first())) {
+        await db.prepare(`INSERT INTO bookings (ref,product,slot_key,slot_start,slot_end,status,business,listing_id,headline,blurb,town,image_media_id,history,created_at,updated_at) VALUES (?,?,?,?,?,'confirmed',?,?,?,?,?,?,?,?,?)`)
+          .bind('WO-BOTM-2026-12', 'botm', slot.key, slot.start, slot.end, '716 Reaper Lures', 'wo-716reaper', '716 Reaper Lures', 'Handcrafted soft baits, lures and jig heads, poured and painted by hand.', 'Western New York', 'm_716reaperher', JSON.stringify([{ at: nowIso(), what: 'Owner-chosen Business of the Month (carried over from the live site)' }]), nowIso(), nowIso()).run();
+      }
+      await db.prepare(`INSERT OR REPLACE INTO meta (k,v) VALUES ('v28_botm_dec2026',?)`).bind(nowIso()).run();
+    }
+    if (!(await db.prepare(`SELECT v FROM meta WHERE k='v28_decals'`).first())) {
+      for (const [id, name, price, desc, mid] of DECALS)
+        await db.prepare(`INSERT OR IGNORE INTO products (id,seller,name,price_text,description,image_media_id,sizes,colors,sort,status,created_at,updated_at) VALUES (?,'wo',?,?,?,?,'[]','[]',?,'published',?,?)`)
+          .bind(id, name, price, desc + ' Our own design, custom made by hand to order. Every sale helps fund First Cast and kids\' events.', mid, DECALS.findIndex((x) => x[0] === id), nowIso(), nowIso()).run();
+      await db.prepare(`INSERT OR REPLACE INTO meta (k,v) VALUES ('v28_decals',?)`).bind(nowIso()).run();
+    }
     const done = await db.prepare(`SELECT v FROM meta WHERE k='v28_live_content'`).first();
     if (done) return;
     const n = nowIso(), empty = (v) => v == null || v === '' || v === '[]' || v === '{}';

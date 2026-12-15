@@ -14,7 +14,7 @@ import {
 import { sitemap, robots } from './seo.js';
 import { renderPage } from './pages.js';
 import { adminMount } from './adminmount.js';
-import { makeV28, registerV28Schema, publishedCms, activeAds, publicPlans, agentLog, carryOverLiveContent } from './v28.js';
+import { makeV28, registerV28Schema, publishedCms, activeAds, publicPlans, agentLog, carryOverLiveContent, STATIC_MEDIA } from './v28.js';
 registerV28Schema();
 import { isStaging, previewGate, stagingHeaders, cloneTick, cloneDone } from './staging.js';
 import { makeSocial, socialTsAction } from './social.js';
@@ -542,6 +542,13 @@ const toBytes = (v) => (v instanceof Uint8Array ? v : v instanceof ArrayBuffer ?
 async function media(req, env, url) {
   const id = url.pathname.split('/')[2] || '';
   if (!/^m_[a-z0-9]{12}$/.test(id) || !env.DB) return new Response('Not found', { status: 404 });
+  if (STATIC_MEDIA[id] && env.ASSETS) {
+    const r = await env.ASSETS.fetch(new Request(new URL(STATIC_MEDIA[id], url.origin)));
+    if (r.ok) return new Response(r.body, { headers: { 'content-type': /\.png$/.test(STATIC_MEDIA[id]) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' } });
+  }
+  // Photos are cached at Cloudflare's edge after the first view, so the database is read only once per photo per location.
+  const cache = globalThis.caches && caches.default, ckey = new Request(url.origin + '/media/' + id);
+  if (cache && !req.headers.get('range')) { try { const hit = await cache.match(ckey); if (hit) return hit; } catch {} }
   try {
     await ensureSchema(env.DB);
     const row = await env.DB.prepare(`SELECT mime, size, kind, chunks FROM media WHERE id=? AND approved=1 AND COALESCE(private,0)=0`).bind(id).first();
@@ -552,7 +559,9 @@ async function media(req, env, url) {
       const b = await env.DB.prepare(`SELECT bytes FROM media WHERE id=?`).bind(id).first();
       const bytes = toBytes(b && b.bytes);
       if (!bytes.length) return new Response('Not found', { status: 404 });
-      return new Response(bytes, { headers: { ...base, 'content-length': String(bytes.length) } });
+      const res = new Response(bytes, { headers: { ...base, 'content-length': String(bytes.length) } });
+      if (cache) { try { await cache.put(ckey, res.clone()); } catch {} }
+      return res;
     }
     // Video: phones ask for pieces ("Range"), so only send what was asked for.
     const size = row.size;

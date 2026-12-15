@@ -14,7 +14,8 @@ export function tile([id, t, ic, img], i) {
   return `<a class="tile" href="/explore/${id}" style="${img ? `background-image:url('${img}')` : `background:linear-gradient(140deg,${TILE_BG[i % TILE_BG.length]},#14261c)`}"><span class="ic">${ICON[ic] || ICON.pin}</span><b>${esc(t)}</b></a>`;
 }
 
-const SECTIONS_DEFAULT = ['quick', 'value', 'botw', 'featured', 'events', 'explore', 'community', 'tools', 'games', 'kids', 'supporters'];
+const SECTIONS_DEFAULT = ['quick', 'value', 'botw', 'featured', 'events', 'explore', 'photos', 'community', 'tools', 'games', 'kids', 'supporters'];
+const OWNER_PHOTOS = [[1, 'A Wisconsin bass'], [2, 'A good day on the water'], [3, 'A bass at dusk'], [4, 'Dogs on the water'], [5, 'Fishing buddies, four legs included'], [6, 'Out on the boat'], [7, 'Hanging a tree stand'], [9, 'Sunset over the marsh'], [10, 'Keeping watch by the water'], [11, 'Night catch, with a supervisor'], [12, 'A good one from shore'], [13, 'Stump-sitting champion']];
 
 export async function home(main) {
   setMeta('', 'Find Wisconsin places, outdoor businesses, events and conditions, plan trips with free tools, share outdoor life and play Fish. Hunt. Play.');
@@ -75,6 +76,7 @@ const SECTION = {
   featured: (T) => { const f = featured(); return f.length ? `<section class="wrap sec">${head(T('featured', 'Featured Wisconsin outdoor businesses'), 'Paid partners rotate fairly every day.', '<a href="/directory">See all</a>')}<div class="carousel">${f.map((l) => bizCard(l)).join('')}</div></section>` : ''; },
   events: (T) => { const E = events().slice(0, 4); return `<section class="wrap sec">${head(T('events', 'What\'s happening'), '', '<a href="/events">Full calendar</a>')}${E.length ? `<div class="two">${E.map(eventCard).join('')}</div>` : empty('No upcoming events yet.', '<a class="btn" href="/events#add">Add an event</a>')}</section>${adSlot('home_mid') ? `<div class="wrap">${adSlot('home_mid')}</div>` : ''}`; },
   explore: (T) => `<section class="wrap sec">${head(T('explore', 'Explore Wisconsin'), '', '<a href="/explore">All activities</a>')}<div class="tiles">${EXPLORE_TILES.slice(0, 8).map(tile).join('')}</div></section>`,
+  photos: (T) => `<section class="wrap sec">${head(T('photos', 'Out on Wisconsin water'), 'Photo: Wisconsin Outdoors')}<div class="carousel">${OWNER_PHOTOS.map(([n, c]) => `<figure class="card" style="margin:0;min-width:240px;overflow:hidden"><img src="/img/owner/owner-${n}.jpg" alt="${attr(c)}" loading="lazy" style="width:100%;height:200px;object-fit:cover;display:block"><figcaption class="small pad" style="padding:8px 12px">${esc(c)}</figcaption></figure>`).join('')}</div></section>`,
   community: (T) => `<section class="wrap sec">${head(T('community', 'From the community'), '', '<a href="/community">Open the feed</a>')}<div id="home-feed" class="stack"><div class="loading">Loading posts…</div></div></section>`,
   tools: (T) => `<section class="wrap sec">${head(T('tools', 'Free trip tools'))}<div class="toolgrid">${[['near-me', 'Near me today', 'pin'], ['this-weekend', 'This weekend', 'events'], ['road-trip', 'Road-trip planner + PDF', 'map'], ['conditions', 'Outdoor conditions', 'sun'], ['packing', 'Packing checklist', 'pack'], ['ask', 'Ask Wisconsin Outdoors', 'msg']]
     .map(([id, t, i]) => `<a class="card tool" href="/tools/${id}"><span class="ic">${ICON[i]}</span><span><b>${t}</b></span></a>`).join('')}</div></section>`,
