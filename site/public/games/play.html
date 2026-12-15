@@ -927,3 +927,4 @@ const game=window.WOGames;
 game.start();
 }
 </script>
+<script>/* open the game named in the link (#fish or #hunt) */(function(){function go(){var h=(location.hash||'').replace('#','');var b=document.getElementById('gp-'+h);if(b&&!b.classList.contains('on'))b.click()}if(document.readyState==='complete')setTimeout(go,50);else addEventListener('load',function(){setTimeout(go,50)});addEventListener('hashchange',go)})();</script>
